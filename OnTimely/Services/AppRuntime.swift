@@ -46,9 +46,13 @@ final class AppRuntime {
     let store: TaskStore?
     let noteStore: NoteStore?
     let calendarImports: CalendarImportService?
+    let customSectionStore: CustomSectionStore?
     let startupError: String?
     let notifications: NotificationManager
-    var section: AppSection = .inbox
+    var section: AppSection = .inbox {
+        didSet { selectedCustomSectionID = nil }
+    }
+    var selectedCustomSectionID: UUID?
     var permission: NotificationPermission = .unknown
     var errorMessage: String?
     var highlightedTaskID: UUID?
@@ -67,6 +71,14 @@ final class AppRuntime {
     @ObservationIgnored private var started = false
 
     init() {
+        var customSectionLoadError: String?
+        do {
+            customSectionStore = try CustomSectionStore()
+        } catch {
+            customSectionStore = nil
+            customSectionLoadError = error.localizedDescription
+        }
+
         do {
             let container = try AppPersistence.makeContainer()
             self.container = container
@@ -83,6 +95,9 @@ final class AppRuntime {
             startupError = error.localizedDescription
         }
         notifications = NotificationManager()
+        if let customSectionLoadError {
+            errorMessage = "Custom sections are unavailable because their local data could not be loaded. The saved data was left unchanged. \(customSectionLoadError)"
+        }
         notifications.onAction = { [weak self] payload in await self?.handle(payload) }
         notifications.shouldPresent = { [weak self] payload in self?.isValid(payload, foreground: true) ?? false }
         calendarImports?.onTasksChanged = { [weak self] in await self?.refresh() }

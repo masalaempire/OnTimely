@@ -16,6 +16,12 @@ Click an Active task's title to edit its plan. Use a task's menu to rename, dele
 
 Keep OnTimely running for reminders. You can close its window and leave the app open.
 
+## Custom sections
+
+Choose **Add section** in the sidebar, enter a name, and pick an SF Symbol or a single emoji. Right-click a section to edit its name or icon, or delete it; deleting a section also removes its modules and content. Open a section and choose **Add modules** to add text, picture, calendar, or web modules. Drag a module by its header to move it and use its corner handle to resize it on the grid. Changes save on this Mac. Web modules use HTTP or HTTPS pages and need an internet connection to load.
+
+Custom section data is stored locally on this Mac. Calendar imports and app update checks continue to use their existing network connections.
+
 ## Importing ManageBac tasks
 
 Open a ManageBac `webcal://` link and choose **OnTimely** to open the import screen with the link filled in. You can also open **Calendar → Import calendar** at the top right and paste a subscription link. Choose your school's time zone, preview upcoming assignments, and import them. Past-due assignments are skipped. ManageBac task deadlines use the event's start time; the later end of its calendar display block is ignored. Other calendar feeds use their timed event's end, and to-do feeds use their explicit due time. All-day events and recurring series are excluded.

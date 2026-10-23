@@ -3,6 +3,15 @@
     <channel>
         <title>OnTimely</title>
         <item>
+            <title>1.0.0</title>
+            <pubDate>Fri, 23 Oct 2026 16:18:07 +0800</pubDate>
+            <sparkle:version>7</sparkle:version>
+            <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/masalaempire/OnTimely/releases/download/v1.0.0/OnTimely.dmg" length="4513347" type="application/octet-stream" sparkle:edSignature="BLzcHjHwmAx0sJob45SKmGT4tqhl8WUC0ebPaAotmwm7f6ymlIYalmXRrlP8PDO2G/nUSUfTuN3U1vQb9jYgBg=="/>
+        </item>
+        <item>
             <title>0.2.2</title>
             <pubDate>Mon, 05 Oct 2026 00:34:05 +0800</pubDate>
             <sparkle:version>6</sparkle:version>
@@ -19,15 +28,6 @@
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
             <enclosure url="https://github.com/masalaempire/OnTimely/releases/download/v0.2.1/OnTimely.dmg" length="9944421" type="application/octet-stream" sparkle:edSignature="MvmE+hLmxT8StVamqfrcyG4Yp2jbRe8HH6qHpFXL755UqxDSxtfF5pWkbJz1mGUA7GbyOPWTvVkHyFdDocL/Dg=="/>
-        </item>
-        <item>
-            <title>0.2.0</title>
-            <pubDate>Sun, 04 Oct 2026 18:58:08 +0800</pubDate>
-            <sparkle:version>4</sparkle:version>
-            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/masalaempire/OnTimely/releases/download/v0.2.0/OnTimely.dmg" length="9248101" type="application/octet-stream" sparkle:edSignature="FdH7jqkoMTWEgyPpmS5WgPy2t1V7gJqI7GgLwPWvMTeOwrq9jHAZWP0mbKwJo3B13PG7GH4f5IZZayk0nfYQDA=="/>
         </item>
         <item>
             <title>0.1.1</title>

@@ -17,6 +17,11 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+	</dict>
 	<key>SUFeedURL</key>
 	<string>https://raw.githubusercontent.com/masalaempire/OnTimely/main/appcast.xml</string>
 	<key>SUPublicEDKey</key>
