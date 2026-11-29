@@ -127,6 +127,8 @@ struct MainView: View {
                                      onPlan: { planningTask = $0 }, onRename: { renamingTask = $0 })
                 case .notes:
                     NotesView()
+                case .subscriptions:
+                    SubscriptionsView()
                 case .done:
                     DoneView(tasks: tasks.filter { $0.status == .completed }, onRename: { renamingTask = $0 })
                 case .help:
@@ -182,6 +184,7 @@ struct MainView: View {
         case .active: tasks.filter { $0.status == .active }.count
         case .calendar: tasks.filter { CalendarTaskSchedule(task: $0) != nil }.count
         case .notes: notes.count
+        case .subscriptions: 0
         case .done: tasks.filter { $0.status == .completed }.count
         case .help: 0
         }
@@ -228,7 +231,7 @@ private struct SidebarSectionButton: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: section.symbol).frame(width: 20)
-                Text(section.rawValue)
+                Text(section.rawValue).lineLimit(1)
                 Spacer(minLength: 8)
                 if count > 0 { Text("\(count)").font(TaskStyle.metadata).foregroundStyle(.secondary).monospacedDigit() }
             }
@@ -240,7 +243,7 @@ private struct SidebarSectionButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { hovering = $0 }
-        .accessibilityLabel(section == .help ? "Help" : "\(section.rawValue), \(count) \(section == .notes ? "notes" : "tasks")")
+        .accessibilityLabel(section == .help || section == .subscriptions ? section.rawValue : "\(section.rawValue), \(count) \(section == .notes ? "notes" : "tasks")")
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }

@@ -304,7 +304,9 @@ private enum HelpGuide {
             HelpFeature("Automatic and manual saving",
                 "Changes to a note’s title and content save automatically as you write. The status changes from Saving… to Saved. Choose Save or press ⌘S to save immediately. If saving fails, use Retry. Leaving Notes or switching notes also saves pending edits."),
             HelpFeature("Delete a note",
-                "Use the note’s three-dot menu, or right-click it in the list, and choose Delete note. Confirm to permanently remove it. Notes stay separate from your tasks and do not send reminders.")
+                "Use the note’s three-dot menu, or right-click it in the list, and choose Delete note. Confirm to permanently remove it. Notes stay separate from your tasks and do not send reminders."),
+            HelpFeature("Track subscriptions",
+                "Open Payments below Notes. Add the cost, renewal date, billing cycle and how many days early to be reminded. Select a calendar date to see its renewals. Choose 1, 3, 6 or 12 months and a currency for the spending forecast. Hover over a chart slice to see its share, and click a category to see the subscriptions that contribute to it.")
         ]),
         HelpChapter(number: 5, section: .done, summary: "Keep a record of finished work, or give it another start.", features: [
             HelpFeature("Find completed tasks",

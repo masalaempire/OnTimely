@@ -9,8 +9,9 @@ enum AppPersistence {
         let schema = Schema([
             TaskItem.self,
             NoteItem.self,
-            CalendarSubscription.self
-        ], version: Schema.Version(2, 0, 0))
+            CalendarSubscription.self,
+            TrackedSubscription.self
+        ], version: Schema.Version(5, 0, 0))
 
         // Retain the existing default.store URL so tasks and notes migrate in place.
         let storeURL = ModelConfiguration().url

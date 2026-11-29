@@ -37,11 +37,14 @@ struct OnTimelyApp: App {
             HelpCommands(runtime: runtime)
             CommandGroup(after: .appInfo) { CheckForUpdatesButton(updates: updates) }
             CommandGroup(replacing: .newItem) {
-                Button(runtime.section == .notes ? "New Note" : "Add Task") {
-                    if runtime.section == .notes { runtime.focusNewNote() }
-                    else { runtime.focusQuickAdd() }
+                Button(newItemTitle) {
+                    switch runtime.section {
+                    case .notes: runtime.focusNewNote()
+                    case .subscriptions where runtime.selectedCustomSectionID == nil: runtime.openSubscriptionEditor()
+                    default: runtime.focusQuickAdd()
+                    }
                 }
-                    .keyboardShortcut("n")
+                .keyboardShortcut("n")
             }
             CommandMenu("Tasks") {
                 Button("Inbox") { runtime.section = .inbox }.keyboardShortcut("1")
@@ -49,6 +52,7 @@ struct OnTimelyApp: App {
                 Button("Done") { runtime.section = .done }.keyboardShortcut("3")
                 Button("Calendar") { runtime.section = .calendar }.keyboardShortcut("4")
                 Button("Notes") { runtime.section = .notes }.keyboardShortcut("5")
+                Button(AppSection.subscriptions.rawValue) { runtime.section = .subscriptions }.keyboardShortcut("6")
             }
         }
         Window("About OnTimely", id: AboutView.windowID) {
@@ -59,6 +63,14 @@ struct OnTimelyApp: App {
         .defaultPosition(.center)
         Settings {
             SettingsView(updates: updates).environment(runtime).tint(TaskStyle.coral)
+        }
+    }
+
+    private var newItemTitle: String {
+        switch runtime.section {
+        case .notes: "New Note"
+        case .subscriptions where runtime.selectedCustomSectionID == nil: "Add Subscription"
+        default: "Add Task"
         }
     }
 }

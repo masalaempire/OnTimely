@@ -4,7 +4,8 @@ import Observation
 import SwiftData
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case inbox = "Inbox", active = "Active", calendar = "Calendar", notes = "Notes", done = "Done"
+    case inbox = "Inbox", active = "Active", calendar = "Calendar", notes = "Notes"
+    case subscriptions = "Payments", done = "Done"
     case help = "Help"
     var id: String { rawValue }
     var symbol: String {
@@ -13,6 +14,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .active: "clock"
         case .calendar: "calendar"
         case .notes: "note.text"
+        case .subscriptions: "creditcard"
         case .done: "checkmark"
         case .help: "questionmark.circle"
         }
@@ -39,12 +41,18 @@ struct CalendarImportRequest: Identifiable {
     let link: String
 }
 
+struct SubscriptionEditorRequest: Identifiable {
+    let id = UUID()
+    let subscriptionID: UUID?
+}
+
 @MainActor
 @Observable
 final class AppRuntime {
     let container: ModelContainer?
     let store: TaskStore?
     let noteStore: NoteStore?
+    let subscriptionStore: SubscriptionStore?
     let calendarImports: CalendarImportService?
     let customSectionStore: CustomSectionStore?
     let startupError: String?
@@ -58,6 +66,7 @@ final class AppRuntime {
     var highlightedTaskID: UUID?
     var isEnablingNotifications = false
     var newNoteRequest: UUID?
+    var subscriptionEditorRequest: SubscriptionEditorRequest?
     var calendarImportRequests: [CalendarImportRequest] = []
 
     @ObservationIgnored var openMainWindow: (@MainActor () -> Void)?
@@ -85,12 +94,14 @@ final class AppRuntime {
             let taskStore = TaskStore(context: container.mainContext)
             store = taskStore
             noteStore = NoteStore(context: container.mainContext)
+            subscriptionStore = SubscriptionStore(context: container.mainContext)
             calendarImports = CalendarImportService(store: taskStore)
             startupError = nil
         } catch {
             container = nil
             store = nil
             noteStore = nil
+            subscriptionStore = nil
             calendarImports = nil
             startupError = error.localizedDescription
         }
@@ -100,6 +111,11 @@ final class AppRuntime {
         }
         notifications.onAction = { [weak self] payload in await self?.handle(payload) }
         notifications.shouldPresent = { [weak self] payload in self?.isValid(payload, foreground: true) ?? false }
+        notifications.isCurrentSubscription = { [weak self] payload in self?.isCurrent(payload) ?? false }
+        notifications.onSubscriptionOpen = { [weak self] payload in
+            guard let self, self.matchesSubscription(payload) else { return }
+            self.openSubscriptionEditor(subscriptionID: payload.subscriptionID)
+        }
         calendarImports?.onTasksChanged = { [weak self] in await self?.refresh() }
     }
 
@@ -154,9 +170,14 @@ final class AppRuntime {
             do {
                 permission = await notifications.permission()
                 guard let store else { return }
-                let snapshots = try store.allTasks().map(\.snapshot)
-                let queue = ReminderScheduler.queue(for: snapshots, now: .now)
-                try await notifications.synchronize(events: permission == .allowed ? queue.events : []) { [weak self] payload in
+                var taskEvents: [ReminderEvent] = []
+                var subscriptionReminders: [SubscriptionReminder] = []
+                if permission == .allowed {
+                    let snapshots = try store.allTasks().map(\.snapshot)
+                    let subscriptions = try subscriptionStore?.all() ?? []
+                    (taskEvents, subscriptionReminders) = reminderQueue(tasks: snapshots, subscriptions: subscriptions, now: .now)
+                }
+                try await notifications.synchronize(events: taskEvents, subscriptionReminders: subscriptionReminders) { [weak self] payload in
                     self?.permission == .allowed && self?.isValid(payload, foreground: true) == true
                 }
                 await notifications.removeObsoleteDelivered { [weak self] in self?.isValid($0, foreground: false) ?? false }
@@ -209,6 +230,19 @@ final class AppRuntime {
         NotificationCenter.default.post(name: .showMainWindow, object: nil)
     }
 
+    func openSubscriptionEditor(subscriptionID: UUID? = nil) {
+        section = .subscriptions
+        subscriptionEditorRequest = SubscriptionEditorRequest(subscriptionID: subscriptionID)
+        openMainWindow?()
+        NotificationCenter.default.post(name: .showMainWindow, object: nil)
+        NSApplication.shared.activate(ignoringOtherApps: true)
+    }
+
+    func subscriptionSaved() async {
+        if await notifications.permission() == .notRequested { await enableNotifications() }
+        else { await refresh() }
+    }
+
     func showHelp() {
         section = .help
         openMainWindow?()
@@ -235,6 +269,42 @@ final class AppRuntime {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    private func reminderQueue(tasks: [TaskSnapshot], subscriptions: [TrackedSubscription],
+                               now: Date) -> ([ReminderEvent], [SubscriptionReminder]) {
+        let taskEvents = ReminderScheduler.queue(for: tasks, now: now).events
+        let batches: [[SubscriptionReminder]] = subscriptions.map { subscription in
+            subscription.schedule.upcomingReminders(after: now, configuredAt: subscription.reminderConfiguredAt,
+                                                    leadDays: subscription.leadDays, limit: 4).map { date in
+                SubscriptionReminder(payload: SubscriptionReminderPayload(subscriptionID: subscription.id,
+                                                                           revision: subscription.reminderRevision,
+                                                                           dueDay: date.dueDay),
+                                     name: subscription.name, fireDate: date.fireDate)
+            }
+        }
+        let limit = ReminderScheduler.queueLimit
+        let allReminders = batches.flatMap { $0 }
+        let all = allReminders.sorted { left, right in
+            if left.fireDate != right.fireDate { return left.fireDate < right.fireDate }
+            return left.id < right.id
+        }
+        // A long series of overdue task alerts should not crowd out each subscription's next alert.
+        let firstIDs = Set(batches.compactMap { $0.first?.id })
+        let primary = Array(all.filter { firstIDs.contains($0.id) }.prefix(taskEvents.isEmpty ? limit : limit / 2))
+        let keptTasks = Array(taskEvents.prefix(limit - primary.count))
+        let primaryIDs = Set(primary.map(\.id))
+        let extra = all.filter { !primaryIDs.contains($0.id) }.prefix(limit - primary.count - keptTasks.count)
+        return (keptTasks, primary + Array(extra))
+    }
+
+    private func matchesSubscription(_ payload: SubscriptionReminderPayload) -> Bool {
+        (try? subscriptionStore?.subscription(id: payload.subscriptionID))?.reminderRevision == payload.revision
+    }
+
+    private func isCurrent(_ payload: SubscriptionReminderPayload) -> Bool {
+        permission == .allowed && payload.dueDay >= SubscriptionSchedule.billingDay(containing: .now)
+            && matchesSubscription(payload)
     }
 
     private func isValid(_ payload: NotificationPayload, foreground: Bool) -> Bool {
