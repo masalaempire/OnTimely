@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SubscriptionsView: View {
     @Environment(AppRuntime.self) private var runtime
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \TrackedSubscription.name) private var subscriptions: [TrackedSubscription]
     @State private var month = SubscriptionSchedule.billingDay(containing: .now)
     @State private var selectedDay: Date?
@@ -19,14 +20,12 @@ struct SubscriptionsView: View {
                     let today = SubscriptionSchedule.billingDay(containing: context.date)
                     VStack(alignment: .leading, spacing: 24) {
                         HStack(alignment: .center, spacing: 16) {
-                            PageHeading(title: AppSection.subscriptions.rawValue,
-                                        subtitle: "See what renews next and where your money goes.")
+                            PageHeading(title: AppSection.subscriptions.rawValue)
                             Spacer(minLength: 0)
                             if !subscriptions.isEmpty { addButton }
                         }
                         if subscriptions.isEmpty {
-                            TaskEmptyState(symbol: "creditcard", title: "No subscriptions yet",
-                                           message: "Add a recurring payment to see its next renewal and set a reminder.",
+                            TaskEmptyState(illustration: .wallet, title: "No subscriptions yet",
                                            actionTitle: "Add subscription", action: addSubscription)
                         } else {
                             if runtime.permission != .allowed && runtime.permission != .unknown {
@@ -90,14 +89,14 @@ struct SubscriptionsView: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
                 Label(month.formatted(billingDateFormat.month(.wide).year()), systemImage: "calendar")
-                    .font(.headline).accessibilityAddTraits(.isHeader)
+                    .font(TaskStyle.subheading).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 4)
                 Button("Today") { month = today; selectedDay = nil }
                     .buttonStyle(.borderless).font(TaskStyle.metadata)
                 monthArrow(-1, label: "Previous month", symbol: "chevron.left")
                 monthArrow(1, label: "Next month", symbol: "chevron.right")
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 5) {
                 ForEach(0..<7) { index in
                     Text(weekdays[(index + calendar.firstWeekday - 1) % 7])
                         .font(TaskStyle.metadata).foregroundStyle(.secondary).accessibilityHidden(true)
@@ -106,11 +105,15 @@ struct SubscriptionsView: View {
                     if calendar.isDate(day, equalTo: month, toGranularity: .month) {
                         calendarDay(day, today: today, payments: payments[day] ?? [])
                     } else {
-                        Color.clear.frame(height: 32).accessibilityHidden(true)
+                        Color.clear.frame(height: 34).accessibilityHidden(true)
                     }
                 }
             }
+            .id(grid.first)
+            .transition(.opacity)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: month)
         }
+        .tint(TaskStyle.teal)
         .subscriptionCard()
     }
 
@@ -134,21 +137,25 @@ struct SubscriptionsView: View {
         } label: {
             VStack(spacing: 3) {
                 Text(day.formatted(billingDateFormat.day()))
-                    .font(.system(size: 12, weight: day == today ? .bold : .regular))
+                    .font(.system(size: 13, weight: day == today ? .bold : .regular, design: .rounded))
+                    .foregroundStyle(day == today ? TaskStyle.content : TaskStyle.text)
+                    .frame(width: 24, height: 24)
+                    .background(day == today ? TaskStyle.teal : Color.clear, in: Circle())
                 HStack(spacing: 3) {
                     ForEach(payments.prefix(3)) { subscription in
-                        Circle().fill(subscription.category.color).frame(width: 4, height: 4)
+                        Circle().fill(subscription.category.chartColor).frame(width: 5, height: 5)
                     }
                 }
-                .frame(height: 4)
+                .frame(height: 5)
             }
-            .frame(maxWidth: .infinity, minHeight: 32)
-            .background(selectedDay == day ? TaskStyle.selection : TaskStyle.content, in: RoundedRectangle(cornerRadius: 5))
+            .frame(maxWidth: .infinity, minHeight: 34)
+            .background(selectedDay == day ? TaskStyle.teal.opacity(0.1) : Color.clear, in: RoundedRectangle(cornerRadius: 9))
             .overlay {
-                if day == today || selectedDay == day {
-                    RoundedRectangle(cornerRadius: 5).strokeBorder(TaskStyle.coral, lineWidth: 1)
+                if selectedDay == day {
+                    RoundedRectangle(cornerRadius: 9).strokeBorder(TaskStyle.teal, lineWidth: 1)
                 }
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(day.formatted(billingDateFormat.weekday(.wide).month(.wide).day()))
@@ -173,16 +180,17 @@ struct SubscriptionsView: View {
             return RenewalRow(subscription: subscription, due: due)
         }.sorted { $0.due == $1.due ? $0.subscription.name < $1.subscription.name : $0.due < $1.due }
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(selectedDay.map { $0.formatted(billingDateFormat.weekday(.wide).month(.abbreviated).day()) }
                      ?? "Upcoming renewals")
-                    .font(.system(size: 16, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    .font(TaskStyle.subheading).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if selectedDay != nil {
                     Button("Show upcoming") { selectedDay = nil }.buttonStyle(QuietButtonStyle())
                 }
             }
+            .padding(.bottom, 6)
             if renewals.isEmpty {
                 Text("No renewals on this date.").font(TaskStyle.metadata).foregroundStyle(.secondary).padding(.vertical, 10)
             }
@@ -191,9 +199,10 @@ struct SubscriptionsView: View {
                 HStack(spacing: 4) {
                     Button { edit(subscription) } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: subscription.category.symbol)
-                                .foregroundStyle(subscription.category.color).frame(width: 34, height: 34)
-                                .background(subscription.category.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                            Image(systemName: subscription.displaySymbol)
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(subscription.category.color).frame(width: 36, height: 36)
+                                .background(subscription.category.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(subscription.name).font(.system(size: 14, weight: .medium)).lineLimit(1)
@@ -209,7 +218,6 @@ struct SubscriptionsView: View {
                             }
                             .fixedSize(horizontal: true, vertical: false)
                         }
-                        .padding(.vertical, 4)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -220,7 +228,6 @@ struct SubscriptionsView: View {
                     }
                 }
                 .taskRowSurface()
-                TaskSeparator()
             }
         }
     }
@@ -251,20 +258,46 @@ extension View {
     func subscriptionCard() -> some View {
         self.padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(TaskStyle.sidebar, in: RoundedRectangle(cornerRadius: 12))
-            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(TaskStyle.separator, lineWidth: 1) }
+            .background(TaskStyle.sidebar, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+private extension TrackedSubscription {
+    // Local symbols keep account names on the Mac and also work offline.
+    var displaySymbol: String {
+        let words = name.lowercased().split { !$0.isLetter && !$0.isNumber }
+        if words.contains(where: { $0.hasSuffix("vpn") }) { return "shield.lefthalf.filled" }
+        if words.contains("icloud") { return "icloud.fill" }
+        if words.contains("spotify") || words.contains("music") { return "music.note" }
+        if words.contains("netflix") || words.contains("disney") { return "tv.fill" }
+        if words.contains("youtube") { return "play.rectangle.fill" }
+        if words.contains("github") { return "chevron.left.forwardslash.chevron.right" }
+        if words.contains("chatgpt") || words.contains("claude") { return "bubble.left.and.bubble.right.fill" }
+        if words.contains("apple") { return "apple.logo" }
+        return category.symbol
     }
 }
 
 extension SubscriptionCategory {
+    var chartColor: Color {
+        switch self {
+        case .entertainment: TaskStyle.terracotta
+        case .software: TaskStyle.lavender
+        case .cloud: TaskStyle.cornflower
+        case .education: TaskStyle.leaf
+        case .membership: TaskStyle.honey
+        case .other: TaskStyle.teal
+        }
+    }
+
     var color: Color {
         switch self {
         case .entertainment: TaskStyle.coral
-        case .software: .purple
-        case .cloud: TaskStyle.calendarPlanned
-        case .education: TaskStyle.calendarWorking
-        case .membership: .orange
-        case .other: .teal
+        case .software: TaskStyle.plum
+        case .cloud: TaskStyle.blue
+        case .education: TaskStyle.sage
+        case .membership: TaskStyle.ochre
+        case .other: TaskStyle.teal
         }
     }
 

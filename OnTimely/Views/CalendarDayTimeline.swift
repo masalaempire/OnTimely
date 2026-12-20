@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CalendarDayTimeline: View {
     @Environment(\.calendar) private var calendar
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let day: Date
     let schedules: [CalendarTaskSchedule]
     let now: Date
@@ -28,7 +29,7 @@ struct CalendarDayTimeline: View {
                 Spacer(minLength: 8)
                 if !daySchedules.isEmpty {
                     Button {
-                        agendaExpanded.toggle()
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { agendaExpanded.toggle() }
                     } label: {
                         HStack(spacing: 5) {
                             Text("\(daySchedules.count) \(daySchedules.count == 1 ? "plan" : "plans")")
@@ -44,8 +45,8 @@ struct CalendarDayTimeline: View {
                 }
             }
             if daySchedules.isEmpty {
-                Text("No plans for this day. Right-click to create a task and plan it.")
-                    .font(TaskStyle.metadata).foregroundStyle(.secondary)
+                Button { onCreate(day) } label: { Label("Add task", systemImage: "plus") }
+                    .buttonStyle(.plain).foregroundStyle(TaskStyle.coral)
             } else if agendaExpanded {
                 agenda
             }
@@ -64,7 +65,6 @@ struct CalendarDayTimeline: View {
                     }
                     .onChange(of: jumpToNow) { _, _ in scroll(to: now.addingTimeInterval(-3600), proxy: proxy) }
                 }
-                .overlay { Rectangle().strokeBorder(TaskStyle.separator, lineWidth: 1).allowsHitTesting(false) }
             }
         }
         .contentShape(Rectangle())
@@ -91,7 +91,7 @@ struct CalendarDayTimeline: View {
                             }
                         }
                         .padding(8).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(TaskStyle.hover, in: RoundedRectangle(cornerRadius: 4))
+                        .background(TaskStyle.hover, in: RoundedRectangle(cornerRadius: 8))
                         .contentShape(Rectangle())
                     }
                 }
@@ -172,7 +172,7 @@ private struct CalendarTimelineCanvas: View {
                 .font(.system(size: 10)).monospacedDigit().foregroundStyle(.secondary)
                 .frame(width: Self.timeGutter - 10, alignment: .trailing)
                 .padding(.trailing, 10)
-            Rectangle().fill(TaskStyle.separator).frame(height: 1)
+            Rectangle().fill(TaskStyle.separator).frame(height: 0.75)
         }
         .frame(width: width, height: 20)
         .allowsHitTesting(false).accessibilityHidden(true)
@@ -195,10 +195,10 @@ private struct CalendarTimelineCanvas: View {
         HStack(spacing: 0) {
             Text(now.formatted(date: .omitted, time: .shortened))
                 .font(.system(size: 10, weight: .semibold)).monospacedDigit()
-                .foregroundStyle(.white).padding(.horizontal, 5).padding(.vertical, 3)
-                .background(.red, in: RoundedRectangle(cornerRadius: 4))
+                .foregroundStyle(TaskStyle.onCoral).padding(.horizontal, 6).padding(.vertical, 3)
+                .background(TaskStyle.coral, in: Capsule())
                 .frame(width: Self.timeGutter, alignment: .trailing)
-            Rectangle().fill(.red).frame(height: 2)
+            Rectangle().fill(TaskStyle.coral).frame(height: 1.5)
         }
         .frame(width: width, height: 20)
         .allowsHitTesting(false)
@@ -220,9 +220,9 @@ private struct CalendarTimelineTask: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 4).fill(color.opacity(0.14))
-                if now > clipped.start {
-                    Rectangle().fill(color.opacity(0.08))
+                RoundedRectangle(cornerRadius: 7).fill(color.opacity(schedule.task.status == .completed ? 0.05 : 0.12))
+                if now > clipped.start, schedule.task.status != .completed {
+                    Rectangle().fill(color.opacity(0.06))
                         .frame(height: height * CGFloat(min(1, now.timeIntervalSince(clipped.start) / clipped.duration)))
                 }
                 Rectangle().fill(color).frame(width: 3)
@@ -250,8 +250,7 @@ private struct CalendarTimelineTask: View {
                     .frame(width: geometry.size.width, alignment: .topLeading)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-            .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(color.opacity(0.45), lineWidth: 1) }
+            .clipShape(RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }
     }

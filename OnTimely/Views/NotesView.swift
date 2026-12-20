@@ -5,35 +5,46 @@ struct NotesView: View {
     @Environment(AppRuntime.self) private var runtime
     @Query(sort: \NoteItem.createdAt, order: .reverse) private var notes: [NoteItem]
     @SceneStorage("notes.selectedNoteID") private var selectedNoteID = ""
+    @SceneStorage("notes.listVisible") private var listVisible = true
+    @State private var hoveredNoteID: UUID?
     @State private var deletingNote: NoteItem?
 
     private var selectedNote: NoteItem? { notes.first { $0.id.uuidString == selectedNoteID } }
 
     var body: some View {
         GeometryReader { geometry in
-            VStack(alignment: .leading, spacing: 24) {
-                HStack(alignment: .center, spacing: 16) {
-                    PageHeading(title: "Notes", subtitle: "A little space for your thoughts.")
-                    Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(alignment: .center, spacing: 12) {
+                    PageHeading(title: "Notes")
                     if !notes.isEmpty {
+                        Button { listVisible.toggle() } label: {
+                            Image(systemName: listVisible ? "sidebar.left" : "list.bullet")
+                                .font(.system(size: 15)).frame(width: 26, height: 28).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).foregroundStyle(TaskStyle.secondary)
+                        .help(listVisible ? "Hide note list" : "Show note list")
+                        .accessibilityLabel(listVisible ? "Hide note list" : "Show note list")
+                        Spacer(minLength: 8)
                         Button(action: createNote) { Label("New note", systemImage: "plus") }
                             .buttonStyle(PrimaryButtonStyle())
                     }
                 }
                 if notes.isEmpty {
-                    TaskEmptyState(symbol: "note.text", title: "Your notes start here.",
-                                   message: "Create a note and make it your own. Your edits save automatically.",
+                    TaskEmptyState(illustration: .notebook, title: "No notes yet",
                                    actionTitle: "Create a note", action: createNote)
                     Spacer()
                 } else {
                     HStack(alignment: .top, spacing: 0) {
-                        noteList
-                            .frame(width: min(220, max(150, (geometry.size.width - 48) * 0.3)))
-                        Rectangle().fill(TaskStyle.separator).frame(width: 1)
+                        if listVisible {
+                            noteList
+                                .frame(width: min(226, max(134, (geometry.size.width - 48) * 0.29)))
+                            Rectangle().fill(TaskStyle.separator).frame(width: 0.75)
+                        }
                         if let note = selectedNote {
                             NoteEditorView(note: note, onDelete: { deletingNote = $0 })
                                 .id(note.id)
-                                .padding(.leading, 20)
+                                .padding(.leading, listVisible ? (geometry.size.width < 620 ? 12 : 24) : 0)
+                                .frame(maxWidth: 780)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                         } else {
                             Text("Choose a note to start writing.")
@@ -70,21 +81,27 @@ struct NotesView: View {
         ScrollView {
             LazyVStack(spacing: 4) {
                 ForEach(notes) { note in
+                    let selected = selectedNoteID == note.id.uuidString
                     Button { selectedNoteID = note.id.uuidString } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(note.displayTitle).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                            Text(verbatim: note.excerpt).font(TaskStyle.metadata).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(note.displayTitle).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                            Text(verbatim: note.markdown.isEmpty ? note.updatedAt.formatted(date: .abbreviated, time: .omitted) : note.excerpt)
+                                .font(TaskStyle.metadata).foregroundStyle(TaskStyle.secondary)
                                 .lineLimit(2).multilineTextAlignment(.leading)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(selectedNoteID == note.id.uuidString ? TaskStyle.selection : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: 6))
+                        .padding(.vertical, 10).padding(.horizontal, 12)
+                        .background(selected ? TaskStyle.honey.opacity(0.16) : hoveredNoteID == note.id ? TaskStyle.hover : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 10))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .onHover { inside in
+                        if inside { hoveredNoteID = note.id }
+                        else if hoveredNoteID == note.id { hoveredNoteID = nil }
+                    }
                     .accessibilityLabel(note.displayTitle)
-                    .accessibilityAddTraits(selectedNoteID == note.id.uuidString ? [.isSelected] : [])
+                    .accessibilityAddTraits(selected ? [.isSelected] : [])
                     .contextMenu {
                         Button("Delete note", role: .destructive) { deletingNote = note }
                     }

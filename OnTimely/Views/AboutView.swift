@@ -13,6 +13,7 @@ struct AboutCommands: Commands {
 
 struct AboutView: View {
     static let windowID = "about"
+    @State private var showingLicenses = false
 
     private static let repositoryURL = URL(string: "https://github.com/masalaempire/OnTimely")!
     private static let websiteURL = URL(string: "https://ontimely.simonlm.one")!
@@ -35,6 +36,13 @@ struct AboutView: View {
         }
     }
 
+    private var copyright: String {
+        let notice = Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String
+        guard let notice, !notice.isEmpty else { return "Copyright © 2026 SimonLM." }
+        // Keep Finder's year and owner, with the license terms on their own line here.
+        return notice.replacingOccurrences(of: " All rights reserved.", with: "")
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 36) {
@@ -54,13 +62,8 @@ struct AboutView: View {
 
                 VStack(alignment: .leading, spacing: 0) {
                     Text("OnTimely")
-                        .font(.system(size: 40, weight: .medium))
+                        .font(.system(size: 40, weight: .semibold, design: .rounded))
                         .accessibilityAddTraits(.isHeader)
-                    Text("Start on time. Finish before the deadline.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 10)
-
                     TaskSeparator().padding(.top, 24)
 
                     Text("Concept & Development")
@@ -70,10 +73,18 @@ struct AboutView: View {
                     Text("SimonLM")
                         .font(.system(size: 25, weight: .medium))
                         .padding(.top, 5)
-                    Text("With the help of Codex + ChatGPT")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 12)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(verbatim: copyright)
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text("Licensed under the")
+                            Button("MIT License") { showingLicenses = true }
+                                .buttonStyle(.link)
+                                .help("Read the MIT License and third-party notices")
+                        }
+                    }
+                    .font(TaskStyle.metadata)
+                    .foregroundStyle(TaskStyle.secondary)
+                    .padding(.top, 14)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .textSelection(.enabled)
@@ -97,6 +108,67 @@ struct AboutView: View {
         .foregroundStyle(TaskStyle.text)
         .background(TaskStyle.content)
         .tint(TaskStyle.coral)
+        .sheet(isPresented: $showingLicenses) { AboutLicensesView() }
+    }
+}
+
+private struct AboutLicensesView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var selection = License.onTimely
+
+    private enum License: String, CaseIterable {
+        case onTimely = "OnTimely"
+        case sparkle = "Sparkle"
+
+        var contents: String? {
+            let file = self == .onTimely ? "LICENSE" : "Sparkle-LICENSE"
+            let ext = self == .onTimely ? nil : "txt"
+            guard let url = Bundle.main.url(forResource: file, withExtension: ext) else { return nil }
+            return try? String(contentsOf: url, encoding: .utf8)
+        }
+
+        var webURL: URL {
+            switch self {
+            case .onTimely: URL(string: "https://opensource.org/license/mit")!
+            case .sparkle: URL(string: "https://github.com/sparkle-project/Sparkle/blob/2.10.0/LICENSE")!
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Licenses").font(TaskStyle.subheading).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Picker("License", selection: $selection) {
+                    ForEach(License.allCases, id: \.self) { license in
+                        Text(license.rawValue).tag(license)
+                    }
+                }
+                .labelsHidden().pickerStyle(.segmented).frame(width: 200)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .buttonStyle(QuietButtonStyle()).keyboardShortcut(.defaultAction)
+            }
+            if let contents = selection.contents {
+                ScrollView {
+                    Text(verbatim: contents)
+                        .font(.system(size: 12, design: .monospaced))
+                        .lineSpacing(2).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .id(selection)
+            } else {
+                Link("Read the \(selection.rawValue) license online", destination: selection.webURL)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .padding(20)
+        .frame(width: 640, height: 390)
+        .foregroundStyle(TaskStyle.text)
+        .background(TaskStyle.content)
+        .tint(TaskStyle.coral)
+        .onExitCommand { dismiss() }
     }
 }
 

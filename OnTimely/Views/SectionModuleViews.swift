@@ -140,6 +140,7 @@ private struct SectionPictureModule: View {
 
 private struct SectionCalendarModule: View {
     @Environment(\.calendar) private var calendar
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let mode: SectionCalendarMode
     let tasks: [TaskItem]
     let onModeChange: (SectionCalendarMode) -> Void
@@ -181,6 +182,9 @@ private struct SectionCalendarModule: View {
             ScrollView {
                 if mode == .month {
                     monthGrid
+                        .id(calendar.dateInterval(of: .month, for: month)?.start)
+                        .transition(.opacity)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: month)
                     VStack(alignment: .leading, spacing: 7) {
                         Text(selectedDay.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
                             .font(.system(size: 12, weight: .semibold)).padding(.top, 9)

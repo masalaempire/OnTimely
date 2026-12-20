@@ -39,14 +39,18 @@ struct OnTimelyApp: App {
             CommandGroup(replacing: .newItem) {
                 Button(newItemTitle) {
                     switch runtime.section {
-                    case .notes: runtime.focusNewNote()
+                    case .notes where runtime.selectedCustomSectionID == nil: runtime.focusNewNote()
                     case .subscriptions where runtime.selectedCustomSectionID == nil: runtime.openSubscriptionEditor()
                     default: runtime.focusQuickAdd()
                     }
                 }
                 .keyboardShortcut("n")
+                if let quickAdd = runtime.quickAdd {
+                    Button("Quick Add…") { quickAdd.show() }
+                }
             }
             CommandMenu("Tasks") {
+                Button("Today") { runtime.section = .today }.keyboardShortcut("0")
                 Button("Inbox") { runtime.section = .inbox }.keyboardShortcut("1")
                 Button("Active") { runtime.section = .active }.keyboardShortcut("2")
                 Button("Done") { runtime.section = .done }.keyboardShortcut("3")
@@ -68,7 +72,7 @@ struct OnTimelyApp: App {
 
     private var newItemTitle: String {
         switch runtime.section {
-        case .notes: "New Note"
+        case .notes where runtime.selectedCustomSectionID == nil: "New Note"
         case .subscriptions where runtime.selectedCustomSectionID == nil: "Add Subscription"
         default: "Add Task"
         }

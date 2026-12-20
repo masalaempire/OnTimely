@@ -26,6 +26,7 @@ struct CustomSectionCanvasView: View {
                         ForEach(section.modules) { module in
                             SectionModuleCard(
                                 module: module,
+                                accent: section.sectionColor.ink,
                                 selected: selectedModuleID == module.id,
                                 onSelect: { selectedModuleID = module.id },
                                 onConfigure: { editingModule = currentModule(module.id) },
@@ -64,6 +65,13 @@ struct CustomSectionCanvasView: View {
                 }
                 .safeAreaInset(edge: .top, alignment: .leading, spacing: 0) {
                     HStack {
+                        SectionIcon(section: section)
+                            .font(.system(size: 18, weight: .medium))
+                            .frame(width: 36, height: 36)
+                            .background(section.sectionColor.ink.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                        Text(section.name).font(.system(size: 23, weight: .semibold, design: .rounded))
+                            .lineLimit(1).accessibilityAddTraits(.isHeader)
+                        Spacer()
                         Menu {
                             ForEach([SectionModuleKind.text, .picture, .calendar, .web], id: \.self) { kind in
                                 Button { addModule(kind) } label: {
@@ -74,10 +82,9 @@ struct CustomSectionCanvasView: View {
                         .menuStyle(.borderlessButton)
                         .fixedSize()
                         .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(TaskStyle.content, in: RoundedRectangle(cornerRadius: 7))
-                        .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(TaskStyle.separator) }
+                        .tint(section.sectionColor.ink)
+                        .background(section.sectionColor.ink.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
                         .accessibilityLabel("Add modules to \(section.name)")
-                        Spacer()
                     }
                     .padding(20)
                     .background(TaskStyle.content.opacity(0.96))
@@ -90,7 +97,7 @@ struct CustomSectionCanvasView: View {
         }
         .background(TaskStyle.content)
         .foregroundStyle(TaskStyle.text)
-        .tint(TaskStyle.coral)
+        .tint(section?.sectionColor.ink ?? TaskStyle.coral)
         .sheet(item: $editingModule) { module in
             SectionModuleEditor(module: module) { draft in
                 mutateModule(draft.id) { current in
@@ -186,6 +193,7 @@ private struct SectionCanvasGrid: View {
 
 private struct SectionModuleCard<Content: View>: View {
     let module: SectionModule
+    let accent: Color
     let selected: Bool
     let onSelect: () -> Void
     let onConfigure: () -> Void
@@ -244,7 +252,7 @@ private struct SectionModuleCard<Content: View>: View {
                 .padding(.trailing, 5)
                 .accessibilityLabel("Options for \(title)")
             }
-            .background(TaskStyle.hover)
+            .background(selected ? accent.opacity(0.1) : TaskStyle.hover)
             TaskSeparator()
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -254,14 +262,14 @@ private struct SectionModuleCard<Content: View>: View {
         .clipShape(RoundedRectangle(cornerRadius: 9))
         .overlay {
             RoundedRectangle(cornerRadius: 9)
-                .strokeBorder(selected ? TaskStyle.coral : TaskStyle.separator, lineWidth: selected ? 2 : 1)
+                .strokeBorder(selected ? accent : TaskStyle.separator, lineWidth: selected ? 2 : 1)
                 .allowsHitTesting(false)
         }
         .overlay(alignment: .bottomTrailing) {
             if selected {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(TaskStyle.coral)
+                    .foregroundStyle(accent)
                     .frame(width: 25, height: 25)
                     .background(TaskStyle.content, in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomTrailingRadius: 9))
                     .contentShape(Rectangle())

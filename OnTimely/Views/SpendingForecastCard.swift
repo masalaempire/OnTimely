@@ -61,7 +61,7 @@ struct SpendingForecastCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Label("Spending forecast", systemImage: "chart.pie")
-                    .font(.headline).accessibilityAddTraits(.isHeader)
+                    .font(TaskStyle.subheading).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Picker("Forecast currency", selection: $currency) {
                     ForEach(Set(Locale.commonISOCurrencyCodes + [currency]).sorted(), id: \.self) { Text($0).tag($0) }
@@ -74,7 +74,7 @@ struct SpendingForecastCard: View {
                     Text("\(option.rawValue) mo").accessibilityLabel(option.label).tag(option)
                 }
             }
-            .pickerStyle(.segmented).labelsHidden()
+            .pickerStyle(.segmented).labelsHidden().tint(TaskStyle.teal)
         }
     }
 
@@ -103,11 +103,13 @@ struct SpendingForecastCard: View {
                     Text(name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 }
                 Text(displayedAmount.formatted(.currency(code: currency)))
-                    .font(.system(size: 26, weight: .semibold)).monospacedDigit()
+                    .font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.65)
                 Text(period.label).font(TaskStyle.metadata).foregroundStyle(.secondary)
-                Text("\((displayedAmount / Decimal(period.rawValue)).formatted(.currency(code: currency))) monthly average")
-                    .font(TaskStyle.metadata).foregroundStyle(.secondary).padding(.top, 3)
+                if period != .oneMonth {
+                    Text("\((displayedAmount / Decimal(period.rawValue)).formatted(.currency(code: currency))) monthly average")
+                        .font(TaskStyle.metadata).foregroundStyle(TaskStyle.secondary).padding(.top, 3)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -142,13 +144,13 @@ struct SpendingForecastCard: View {
         guard let category else {
             return forecast.slices.map { slice in
                 ForecastSegment(id: .category(slice.category), name: slice.category.rawValue,
-                                amount: slice.amount, color: slice.category.color)
+                                amount: slice.amount, color: slice.category.chartColor)
             }
         }
         let palette = [category.category] + SubscriptionCategory.allCases.filter { $0 != category.category }
         return category.contributions.enumerated().map { index, contribution in
             ForecastSegment(id: .subscription(contribution.id), name: contribution.name, amount: contribution.amount,
-                            color: palette[index % palette.count].color, renewalCount: contribution.renewalCount)
+                            color: palette[index % palette.count].chartColor, renewalCount: contribution.renewalCount)
         }
     }
 
@@ -193,7 +195,7 @@ struct SpendingForecastCard: View {
                 if let highlight, total > 0 {
                     Text((highlight.amount / total).formatted(.percent.precision(.fractionLength(0...1))))
                         .font(.system(size: 17, weight: .semibold)).monospacedDigit()
-                        .foregroundStyle(highlight.color)
+                        .foregroundStyle(TaskStyle.text)
                 } else {
                     Image(systemName: category?.symbol ?? "creditcard")
                         .font(.system(size: 24, weight: .light)).foregroundStyle(.secondary)

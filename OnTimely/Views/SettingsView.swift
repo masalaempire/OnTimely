@@ -10,17 +10,48 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                PageHeading(title: "Settings", subtitle: "A little room around your deadlines.")
+                PageHeading(title: "Settings")
+                if let quickAdd = runtime.quickAdd {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 12) {
+                            Text("Quick Add").font(TaskStyle.subheading).accessibilityAddTraits(.isHeader)
+                            Spacer()
+                            Picker("Global shortcut", selection: Binding(
+                                get: { quickAdd.shortcut }, set: { quickAdd.selectShortcut($0) }
+                            )) {
+                                ForEach(QuickAddShortcut.allCases, id: \.self) { shortcut in
+                                    Text(shortcut.label).tag(shortcut)
+                                }
+                            }
+                            .labelsHidden().frame(width: 144)
+                        }
+                        if let error = quickAdd.shortcutError {
+                            HStack(spacing: 12) {
+                                Text(error).foregroundStyle(TaskStyle.urgent)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 8)
+                                Button("Retry") { quickAdd.registerShortcut() }
+                                    .buttonStyle(QuietButtonStyle())
+                            }
+                            .font(TaskStyle.metadata)
+                        } else {
+                            Text("Add a task to Inbox from any app while OnTimely is running.")
+                                .font(TaskStyle.metadata).foregroundStyle(TaskStyle.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    TaskSeparator()
+                }
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("New task defaults").font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    Text("New task defaults").font(TaskStyle.subheading).accessibilityAddTraits(.isHeader)
                     ReminderDefaultsFields(interval: $interval, buffer: $buffer, lead: $lead)
-                    Text("Defaults apply to newly planned tasks. Adjust reminders on a task’s review to change its plan.")
+                    Text("These defaults apply to new plans.")
                         .font(TaskStyle.metadata).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 TaskSeparator()
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Notifications").font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    Text("Notifications").font(TaskStyle.subheading).accessibilityAddTraits(.isHeader)
                     HStack(spacing: 12) {
                         Label(permissionLabel, systemImage: runtime.permission == .allowed ? "bell" : "bell.slash")
                         Spacer(minLength: 8)
@@ -32,14 +63,14 @@ struct SettingsView: View {
                                 .disabled(runtime.isEnablingNotifications)
                         }
                     }
-                    Text("Close the window to keep reminders running. Quitting the app stops refilling reminders; already scheduled notifications can still arrive.")
+                    Text("Close the window to keep reminders running. Quitting stops new reminders. Scheduled notifications can still arrive.")
                         .font(TaskStyle.metadata).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 TaskSeparator()
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text("Updates").font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                        Text("Updates").font(TaskStyle.subheading).accessibilityAddTraits(.isHeader)
                         Spacer()
                         Text(updates.version).font(TaskStyle.metadata).foregroundStyle(.secondary)
                     }

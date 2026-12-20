@@ -53,6 +53,7 @@ struct TaskDateTimePicker: View {
 }
 
 private struct TaskCalendarPopover: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selection: Date
     let close: () -> Void
     @State private var month: Date
@@ -68,7 +69,7 @@ private struct TaskCalendarPopover: View {
         VStack(spacing: 16) {
             HStack(spacing: 8) {
                 Text(month.formatted(.dateTime.month(.wide).year()))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(TaskStyle.subheading)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { changeMonth(-1) } label: { Image(systemName: "chevron.left").frame(width: 20, height: 20) }
@@ -90,6 +91,8 @@ private struct TaskCalendarPopover: View {
                     }
                 }
             }
+            .id(month)
+            .transition(.opacity)
             TaskSeparator()
             HStack(spacing: 8) {
                 Button("Today") { selectDay(.now) }.buttonStyle(QuietButtonStyle())
@@ -99,8 +102,6 @@ private struct TaskCalendarPopover: View {
                 .buttonStyle(QuietButtonStyle())
                 Spacer()
             }
-            Text("Your selected time stays the same.").font(TaskStyle.metadata).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16).frame(width: 316)
         .foregroundStyle(TaskStyle.text).background(TaskStyle.content).tint(TaskStyle.coral)
@@ -119,7 +120,9 @@ private struct TaskCalendarPopover: View {
     }
 
     private func changeMonth(_ offset: Int) {
-        if let next = calendar.date(byAdding: .month, value: offset, to: month) { month = next }
+        if let next = calendar.date(byAdding: .month, value: offset, to: month) {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) { month = next }
+        }
     }
 
     private func selectDay(_ day: Date) {

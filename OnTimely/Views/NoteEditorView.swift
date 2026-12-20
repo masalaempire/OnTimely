@@ -28,41 +28,36 @@ struct NoteEditorView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
                 TextField("Untitled note", text: $draft.title)
-                    .textFieldStyle(.plain).font(.system(size: 22, weight: .semibold))
+                    .textFieldStyle(.plain).font(.system(size: 24, weight: .semibold, design: .rounded))
+                    .padding(.leading, 5)
                     .focused($titleFocused).accessibilityLabel("Note title")
+                if hasChanges || saveError != nil {
+                    Button(saveError == nil ? "Save" : "Retry") { save() }
+                        .buttonStyle(.link).font(TaskStyle.metadata)
+                        .keyboardShortcut("s").help("Save now (⌘S)")
+                } else {
+                    Image(systemName: "checkmark").font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(TaskStyle.sage).frame(width: 24)
+                        .accessibilityLabel("Saved").help("Saved on this Mac")
+                }
                 TaskOverflowMenu(title: note.displayTitle) {
                     Button("Delete note", role: .destructive) { onDelete(note) }
                 }
             }
-            VStack(spacing: 0) {
-                RichNoteEditor(content: $draft.content, formatting: formatting)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                TaskSeparator()
-                NoteFormattingToolbar(formatting: formatting)
+            if let saveError {
+                Text(saveError).font(TaskStyle.metadata).foregroundStyle(TaskStyle.urgent)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .background(TaskStyle.hover.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(TaskStyle.separator, lineWidth: 1) }
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                if let saveError {
-                    Text(saveError).font(TaskStyle.metadata).foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    Button("Retry") { save() }.buttonStyle(.link).font(TaskStyle.metadata)
-                } else {
-                    Text(hasChanges ? "Saving…" : "Saved").font(TaskStyle.metadata).foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
-                    Button("Save") { save() }.buttonStyle(.link).font(TaskStyle.metadata)
-                        .keyboardShortcut("s").disabled(!hasChanges)
-                }
-            }
+            RichNoteEditor(content: $draft.content, formatting: formatting)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            NoteFormattingToolbar(formatting: formatting)
         }
         .onAppear { titleFocused = note.title.isEmpty && draft.content.markdown.isEmpty }
         .task(id: draft) {
-            guard hasChanges else { return }
+            guard hasChanges else { saveError = nil; return }
             do { try await Task.sleep(for: .milliseconds(400)) }
             catch { return }
             guard !Task.isCancelled else { return }

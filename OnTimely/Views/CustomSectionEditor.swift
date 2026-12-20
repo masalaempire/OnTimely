@@ -1,6 +1,42 @@
 import AppKit
 import SwiftUI
 
+enum SectionColor: String, CaseIterable {
+    case blue, sage, honey, terracotta, plum, teal, graphite
+
+    var ink: Color {
+        switch self {
+        case .blue: TaskStyle.blue
+        case .sage: TaskStyle.sage
+        case .honey: TaskStyle.ochre
+        case .terracotta: TaskStyle.coral
+        case .plum: TaskStyle.plum
+        case .teal: TaskStyle.teal
+        case .graphite: TaskStyle.secondary
+        }
+    }
+}
+
+extension CustomSection {
+    var sectionColor: SectionColor { colorName.flatMap(SectionColor.init(rawValue:)) ?? .blue }
+}
+
+struct SectionIcon: View {
+    let section: CustomSection
+
+    var body: some View {
+        Group {
+            if let image = NSImage(systemSymbolName: section.icon, accessibilityDescription: nil) {
+                Image(nsImage: image).renderingMode(.template)
+            } else {
+                Text(section.icon)
+            }
+        }
+        .foregroundStyle(section.sectionColor.ink)
+        .accessibilityHidden(true)
+    }
+}
+
 struct CustomSectionEditor: View {
     @Environment(AppRuntime.self) private var runtime
     @Environment(\.dismiss) private var dismiss
@@ -11,6 +47,7 @@ struct CustomSectionEditor: View {
 
     @State private var name: String
     @State private var selectedSymbol: String
+    @State private var color: SectionColor
     @State private var emoji: String
     @State private var saveError: String?
 
@@ -25,6 +62,7 @@ struct CustomSectionEditor: View {
         self.section = section
         self.onSave = onSave
         _name = State(initialValue: section?.name ?? "")
+        _color = State(initialValue: section?.sectionColor ?? .blue)
 
         if let icon = section?.icon,
            NSImage(systemSymbolName: icon, accessibilityDescription: nil) == nil {
@@ -39,7 +77,7 @@ struct CustomSectionEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text(section == nil ? "Add section" : "Edit section")
-                .font(.system(size: 20, weight: .semibold))
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
             VStack(alignment: .leading, spacing: 8) {
                 Text("Name").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                 TextField("Section name", text: $name)
@@ -56,10 +94,10 @@ struct CustomSectionEditor: View {
                         } label: {
                             Image(systemName: symbol)
                                 .font(.system(size: 17))
-                                .foregroundStyle(emoji.isEmpty && selectedSymbol == symbol ? TaskStyle.coral : TaskStyle.text)
+                                .foregroundStyle(emoji.isEmpty && selectedSymbol == symbol ? color.ink : TaskStyle.text)
                                 .frame(maxWidth: .infinity, minHeight: 40)
-                                .background(emoji.isEmpty && selectedSymbol == symbol ? TaskStyle.selection : TaskStyle.sidebar,
-                                            in: RoundedRectangle(cornerRadius: 6))
+                                .background(emoji.isEmpty && selectedSymbol == symbol ? color.ink.opacity(0.15) : TaskStyle.sidebar,
+                                            in: RoundedRectangle(cornerRadius: 9))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Use \(symbol.replacingOccurrences(of: ".", with: " ")) icon")
@@ -74,15 +112,15 @@ struct CustomSectionEditor: View {
                             if emoji != accepted { emoji = accepted }
                         }
                     Text("Preview").font(TaskStyle.metadata).foregroundStyle(.secondary)
-                    if emoji.isEmpty {
-                        Image(systemName: selectedSymbol).frame(width: 24, height: 24)
-                    } else {
-                        Text(emoji).frame(width: 24, height: 24)
+                    Group {
+                        if emoji.isEmpty { Image(systemName: selectedSymbol).foregroundStyle(color.ink) }
+                        else { Text(emoji) }
                     }
+                    .frame(width: 30, height: 30)
+                    .background(color.ink.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                 }
-                Text("Choose an SF Symbol or enter a single emoji.")
-                    .font(TaskStyle.metadata).foregroundStyle(.secondary)
             }
+            colorPicker
 
             if let saveError {
                 Text(saveError)
@@ -109,6 +147,30 @@ struct CustomSectionEditor: View {
 
     private var icon: String { emoji.isEmpty ? selectedSymbol : emoji }
 
+    private var colorPicker: some View {
+        HStack(spacing: 12) {
+            Text("Color").font(TaskStyle.metadata).foregroundStyle(.secondary)
+            ForEach(SectionColor.allCases, id: \.self) { option in
+                Button { color = option } label: {
+                    Circle().fill(option.ink)
+                        .frame(width: 22, height: 22)
+                        .overlay {
+                            if option == color {
+                                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(TaskStyle.content)
+                            }
+                        }
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(option.rawValue.capitalized)
+                .accessibilityLabel(option.rawValue.capitalized)
+                .accessibilityAddTraits(option == color ? .isSelected : [])
+            }
+        }
+    }
+
     private func save() {
         clearSaveError()
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -116,14 +178,14 @@ struct CustomSectionEditor: View {
         do {
             let savedSection: CustomSection
             if let section {
-                try store.updateSection(id: section.id, name: trimmedName, icon: icon)
+                try store.updateSection(id: section.id, name: trimmedName, icon: icon, colorName: color.rawValue)
                 guard let updated = store.sections.first(where: { $0.id == section.id }) else {
                     reportSaveError("The section was saved, but it could not be found in the local section list.")
                     return
                 }
                 savedSection = updated
             } else {
-                savedSection = try store.createSection(name: trimmedName, icon: icon)
+                savedSection = try store.createSection(name: trimmedName, icon: icon, colorName: color.rawValue)
             }
             onSave(savedSection)
             dismiss()

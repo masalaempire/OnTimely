@@ -113,7 +113,6 @@ struct SetupHelperView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("OnTimely").font(.system(size: 15, weight: .semibold))
             HStack(spacing: 12) {
                 Text("Step \(step + 1) of 2").font(TaskStyle.metadata).foregroundStyle(.secondary)
                 HStack(spacing: 4) {
@@ -124,7 +123,7 @@ struct SetupHelperView: View {
                 }
                 .accessibilityHidden(true)
                 Spacer()
-                Text("A quick setup").font(TaskStyle.metadata).foregroundStyle(.secondary)
+                NotebookIllustration.clock.frame(width: 32, height: 32)
             }
         }
         .padding(24).padding(.bottom, -8)
@@ -132,14 +131,14 @@ struct SetupHelperView: View {
 
     private var reminderStep: some View {
         VStack(alignment: .leading, spacing: 20) {
-            PageHeading(title: "Welcome to OnTimely", subtitle: "A little room around your deadlines.")
+            PageHeading(title: "Welcome to OnTimely")
             VStack(spacing: 12) {
                 TimingDetail(label: "Repeat reminders every", value: "\(interval) minutes")
                 TimingDetail(label: "Safety buffer", value: "\(buffer) minutes")
                 TimingDetail(label: "Submission reminders", value: "\(lead) minutes before due")
             }
             .padding(16)
-            .background(TaskStyle.sidebar, in: RoundedRectangle(cornerRadius: 6))
+            .background(TaskStyle.sidebar, in: RoundedRectangle(cornerRadius: 12))
             Toggle("Customize reminder defaults", isOn: $customizeDefaults)
                 .onChange(of: customizeDefaults) { _, enabled in
                     if !enabled {
@@ -151,7 +150,7 @@ struct SetupHelperView: View {
             if customizeDefaults {
                 ReminderDefaultsFields(interval: $interval, buffer: $buffer, lead: $lead)
             }
-            Text("These defaults apply to newly planned tasks. You can adjust each task when you plan it.")
+            Text("You can adjust these defaults for each task.")
                 .font(TaskStyle.metadata).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -159,12 +158,9 @@ struct SetupHelperView: View {
 
     private var updatesStep: some View {
         VStack(alignment: .leading, spacing: 20) {
-            PageHeading(title: "Stay up to date", subtitle: "Choose how OnTimely keeps itself updated.")
+            PageHeading(title: "App updates")
             VStack(alignment: .leading, spacing: 16) {
                 Toggle("Automatically check for updates", isOn: $automaticChecks)
-                Text("OnTimely will check periodically for new versions.")
-                    .font(TaskStyle.metadata).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 Toggle("Automatically download and install updates", isOn: $automaticInstallation)
                     .disabled(!automaticChecks)
                 Text("Updates download in the background and install when you quit the app.")
@@ -172,8 +168,8 @@ struct SetupHelperView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(16)
-            .background(TaskStyle.sidebar, in: RoundedRectangle(cornerRadius: 6))
-            Text("You can always check manually from OnTimely → Check for Updates… and change these choices in Settings.")
+            .background(TaskStyle.sidebar, in: RoundedRectangle(cornerRadius: 12))
+            Text("For a manual check, choose OnTimely → Check for Updates…")
                 .font(TaskStyle.metadata).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

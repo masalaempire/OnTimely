@@ -8,7 +8,7 @@ struct NoteFormattingToolbar: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 Menu {
                     ForEach(NoteBlockStyle.allCases) { style in
                         Button { formatting.setBlockStyle(style) } label: {
@@ -18,36 +18,28 @@ struct NoteFormattingToolbar: View {
                             }
                         }
                     }
-                } label: {
-                    Text(formatting.blockStyle.rawValue).font(.system(size: 12))
-                        .frame(minWidth: 66, minHeight: 28)
-                }
-                .menuStyle(.borderlessButton).fixedSize()
-                .help("Paragraph style").accessibilityLabel("Paragraph style")
-
-                Menu {
-                    ForEach(sizes, id: \.self) { size in
-                        Button { formatting.setFontSize(size) } label: {
-                            HStack {
-                                Text("\(Int(size)) pt")
-                                if formatting.fontSize == size { Image(systemName: "checkmark") }
+                    Divider()
+                    Menu("Text size") {
+                        ForEach(sizes, id: \.self) { size in
+                            Button { formatting.setFontSize(size) } label: {
+                                HStack {
+                                    Text("\(Int(size)) pt")
+                                    if formatting.fontSize == size { Image(systemName: "checkmark") }
+                                }
                             }
                         }
                     }
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "textformat.size")
-                        Text("\(Int(formatting.fontSize))").monospacedDigit()
-                    }
-                    .font(.system(size: 12)).frame(minHeight: 28)
+                    Image(systemName: "textformat").frame(width: 28, height: 28)
                 }
-                .menuStyle(.borderlessButton).fixedSize()
-                .help("Text size").accessibilityLabel("Text size")
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .help("\(formatting.blockStyle.rawValue) · \(Int(formatting.fontSize)) pt")
+                .accessibilityLabel("Paragraph style and text size")
+                .accessibilityValue("\(formatting.blockStyle.rawValue), \(Int(formatting.fontSize)) points")
                 separator
                 control("Bold", symbol: "bold", selected: formatting.isBold, help: "Bold (⌘B)", action: formatting.toggleBold)
                 control("Italic", symbol: "italic", selected: formatting.isItalic, help: "Italic (⌘I)", action: formatting.toggleItalic)
                 control("Underline", symbol: "underline", selected: formatting.isUnderlined, help: "Underline (⌘U)", action: formatting.toggleUnderline)
-                control("Strikethrough", symbol: "strikethrough", selected: formatting.isStruckThrough, action: formatting.toggleStrikethrough)
                 separator
                 Menu {
                     Button("Bulleted list", systemImage: "list.bullet") { formatting.toggleList(.bullet) }
@@ -65,9 +57,13 @@ struct NoteFormattingToolbar: View {
                     .popover(isPresented: $showingLink, arrowEdge: .bottom) {
                         NoteLinkPopover(formatting: formatting)
                     }
-                control("Inline code", symbol: "chevron.left.forwardslash.chevron.right", selected: formatting.isCode,
-                        action: formatting.toggleCode)
                 Menu {
+                    Button(formatting.isStruckThrough ? "Remove strikethrough" : "Strikethrough", systemImage: "strikethrough") {
+                        formatting.toggleStrikethrough()
+                    }
+                    Button(formatting.isCode ? "Remove inline code" : "Inline code", systemImage: "chevron.left.forwardslash.chevron.right") {
+                        formatting.toggleCode()
+                    }
                     Button("Quote", systemImage: "text.quote") { formatting.toggleList(.quote) }
                     Button("Code block", systemImage: "curlybraces") { formatting.setCodeBlock() }
                 } label: {
@@ -76,10 +72,11 @@ struct NoteFormattingToolbar: View {
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .help("More formatting").accessibilityLabel("More formatting")
             }
-            .padding(.horizontal, 10).padding(.vertical, 8)
+            .padding(.horizontal, 8).padding(.vertical, 5)
         }
-        .frame(height: 44)
-        .background(TaskStyle.content)
+        .tint(TaskStyle.text)
+        .frame(height: 38)
+        .background(TaskStyle.sidebar, in: RoundedRectangle(cornerRadius: 11))
     }
 
     private var separator: some View {

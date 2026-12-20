@@ -26,7 +26,7 @@ struct ImportedTaskPlanningView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeading(title: "Edit imported task", subtitle: "Your reminder times are yours to change.").padding(24)
+            PageHeading(title: "Edit imported task").padding(24)
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     TextField("Task name", text: $title).textFieldStyle(.roundedBorder)
@@ -46,7 +46,7 @@ struct ImportedTaskPlanningView: View {
                                 errorMessage: "The reminder interval must be between 1 and 60 minutes.")
                     MinuteInput(label: "Submission reminders before due", text: $leadText, range: 1...1_440,
                                 errorMessage: "Submission reminders must begin 1 minute to 24 hours before due.")
-                    Text("Calendar refreshes keep your edits. Working confirmation and submission reminders continue to work as usual.")
+                    Text("Calendar refreshes keep your edits.")
                         .font(TaskStyle.metadata).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let message = validationMessage {

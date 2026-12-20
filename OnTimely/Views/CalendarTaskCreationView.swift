@@ -23,7 +23,11 @@ struct CalendarTaskCreationView: View {
 
     private var namePrompt: some View {
         VStack(alignment: .leading, spacing: 24) {
-            PageHeading(title: "New task", subtitle: "Plan for \(day.formatted(date: .complete, time: .omitted)).")
+            VStack(alignment: .leading, spacing: 5) {
+                PageHeading(title: "New task")
+                Text(day.formatted(date: .complete, time: .omitted))
+                    .font(.system(size: 13)).foregroundStyle(TaskStyle.secondary)
+            }
             TextField("What do you need to do?", text: $title)
                 .textFieldStyle(.roundedBorder).font(TaskStyle.title)
                 .focused($titleFocused).onSubmit(captureAndPlan)

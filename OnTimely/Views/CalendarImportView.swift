@@ -22,7 +22,7 @@ struct CalendarImportView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeading(title: "Import calendar", subtitle: "Connect ManageBac and let your tasks arrive with reminders.")
+            PageHeading(title: "Import calendar")
                 .padding(24)
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {

@@ -4,18 +4,19 @@ import Observation
 import SwiftData
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case inbox = "Inbox", active = "Active", calendar = "Calendar", notes = "Notes"
+    case today = "Today", inbox = "Inbox", active = "Active", calendar = "Calendar", notes = "Notes"
     case subscriptions = "Payments", done = "Done"
     case help = "Help"
     var id: String { rawValue }
     var symbol: String {
         switch self {
+        case .today: "sun.max.fill"
         case .inbox: "tray"
-        case .active: "clock"
+        case .active: "clock.fill"
         case .calendar: "calendar"
-        case .notes: "note.text"
-        case .subscriptions: "creditcard"
-        case .done: "checkmark"
+        case .notes: "book.closed.fill"
+        case .subscriptions: "wallet.pass.fill"
+        case .done: "checkmark.circle.fill"
         case .help: "questionmark.circle"
         }
     }
@@ -51,20 +52,27 @@ struct SubscriptionEditorRequest: Identifiable {
 final class AppRuntime {
     let container: ModelContainer?
     let store: TaskStore?
+    let quickAdd: QuickAddController?
     let noteStore: NoteStore?
     let subscriptionStore: SubscriptionStore?
     let calendarImports: CalendarImportService?
     let customSectionStore: CustomSectionStore?
     let startupError: String?
     let notifications: NotificationManager
-    var section: AppSection = .inbox {
-        didSet { selectedCustomSectionID = nil }
+    var section: AppSection = .today {
+        didSet {
+            selectedCustomSectionID = nil
+            if section != .inbox { quickAddRequest = nil }
+            if section != .active { highlightedTaskID = nil }
+        }
     }
     var selectedCustomSectionID: UUID?
     var permission: NotificationPermission = .unknown
     var errorMessage: String?
     var highlightedTaskID: UUID?
+    var lastCompletion: TaskCompletion?
     var isEnablingNotifications = false
+    var quickAddRequest: UUID?
     var newNoteRequest: UUID?
     var subscriptionEditorRequest: SubscriptionEditorRequest?
     var calendarImportRequests: [CalendarImportRequest] = []
@@ -93,6 +101,7 @@ final class AppRuntime {
             self.container = container
             let taskStore = TaskStore(context: container.mainContext)
             store = taskStore
+            quickAdd = QuickAddController(store: taskStore)
             noteStore = NoteStore(context: container.mainContext)
             subscriptionStore = SubscriptionStore(context: container.mainContext)
             calendarImports = CalendarImportService(store: taskStore)
@@ -100,6 +109,7 @@ final class AppRuntime {
         } catch {
             container = nil
             store = nil
+            quickAdd = nil
             noteStore = nil
             subscriptionStore = nil
             calendarImports = nil
@@ -122,6 +132,7 @@ final class AppRuntime {
     func start() {
         guard !started else { return }
         started = true
+        quickAdd?.registerShortcut()
         // The lightweight app keeps refilling its notification queue when its window is closed.
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep], reason: "Keep deadline reminders scheduled")
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
@@ -210,7 +221,8 @@ final class AppRuntime {
 
     func activate(_ task: TaskItem, plan: TaskPlan) -> Bool {
         guard perform({ try $0.activate(task, plan: plan) }) else { return false }
-        if section != .calendar { section = .active }
+        let staysOnToday = section == .today && TaskFormatting.group(task.snapshot, now: .now).isToday
+        if section != .calendar && !staysOnToday { section = .active }
         Task {
             if await notifications.permission() == .notRequested { await enableNotifications() }
             else { await refresh() }
@@ -220,13 +232,16 @@ final class AppRuntime {
 
     func focusQuickAdd() {
         section = .inbox
-        highlightedTaskID = nil
-        NotificationCenter.default.post(name: .focusQuickAdd, object: nil)
+        // Keep the request until entry closes, including when ⌘N reopens a closed window.
+        quickAddRequest = UUID()
+        openMainWindow?()
+        NSApplication.shared.activate(ignoringOtherApps: true)
     }
 
     func focusNewNote() {
         section = .notes
         newNoteRequest = UUID()
+        openMainWindow?()
         NotificationCenter.default.post(name: .showMainWindow, object: nil)
     }
 
@@ -332,6 +347,7 @@ final class AppRuntime {
             if payload.action == .open {
                 section = .active
                 highlightedTaskID = task.id
+                openMainWindow?()
                 NSApplication.shared.activate(ignoringOtherApps: true)
                 NotificationCenter.default.post(name: .showMainWindow, object: nil)
             }
@@ -341,7 +357,6 @@ final class AppRuntime {
 }
 
 extension Notification.Name {
-    static let focusQuickAdd = Notification.Name("OnTimely.focusQuickAdd")
     static let showMainWindow = Notification.Name("OnTimely.showMainWindow")
 }
 
@@ -363,6 +378,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        Self.runtime?.quickAdd?.unregisterShortcut()
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let runtime = Self.runtime else { return .terminateNow }

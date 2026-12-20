@@ -52,8 +52,7 @@ struct SubscriptionEditorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            PageHeading(title: subscription == nil ? "Add subscription" : "Edit subscription",
-                        subtitle: "Set a billing schedule and when to get a reminder.")
+            PageHeading(title: subscription == nil ? "Add subscription" : "Edit subscription")
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
                     Text("Name")

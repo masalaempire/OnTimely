@@ -2,14 +2,25 @@ import Foundation
 import SwiftData
 
 enum TaskStoreError: LocalizedError {
-    case invalidPlan(String), emptyTitle
+    case invalidPlan(String), emptyTitle, staleCompletion
 
     var errorDescription: String? {
         switch self {
         case .invalidPlan(let message): message
         case .emptyTitle: "Give the task a name."
+        case .staleCompletion: "This task has changed since you finished it."
         }
     }
+}
+
+/// Only the fields changed by completion. The revision also identifies the exact change to undo.
+struct TaskCompletion: Identifiable, Sendable {
+    let id: UUID
+    let taskID: UUID
+    let title: String
+    let previousStatus: TaskStatus
+    let snoozedUntil: Date?
+    let snoozedPhase: String?
 }
 
 /// All UI and notification actions share this context, with explicit saves before scheduling.
@@ -111,12 +122,29 @@ final class TaskStore {
         try save()
     }
 
-    func complete(_ task: TaskItem, now: Date = .now) throws {
-        guard task.status != .completed else { return }
+    @discardableResult
+    func complete(_ task: TaskItem, now: Date = .now) throws -> TaskCompletion? {
+        guard task.status != .completed else { return nil }
+        let completion = TaskCompletion(id: UUID(), taskID: task.id, title: task.title,
+                                        previousStatus: task.status, snoozedUntil: task.snoozedUntil,
+                                        snoozedPhase: task.snoozedPhaseRawValue)
         task.status = .completed
         task.completedAt = now
-        task.reminderRevision = UUID()
+        task.reminderRevision = completion.id
         clearSnooze(task)
+        try save()
+        return completion
+    }
+
+    func undoCompletion(_ completion: TaskCompletion) throws {
+        guard let task = try task(id: completion.taskID), task.status == .completed,
+              task.reminderRevision == completion.id else { throw TaskStoreError.staleCompletion }
+        task.status = completion.previousStatus
+        task.completedAt = nil
+        task.snoozedUntil = completion.snoozedUntil
+        task.snoozedPhaseRawValue = completion.snoozedPhase
+        // Do not revive notifications that were delivered before completion.
+        task.reminderRevision = UUID()
         try save()
     }
 

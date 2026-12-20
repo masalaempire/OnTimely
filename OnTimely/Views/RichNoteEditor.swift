@@ -33,7 +33,7 @@ struct RichNoteEditor: NSViewRepresentable {
         text.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         text.textContainer?.widthTracksTextView = true
         text.textContainer?.containerSize = NSSize(width: 400, height: CGFloat.greatestFiniteMagnitude)
-        text.textContainerInset = NSSize(width: 14, height: 14)
+        text.textContainerInset = NSSize(width: 0, height: 6)
         text.font = NoteMarkdownCodec.bodyFont
         text.textColor = .labelColor
         text.typingAttributes = NoteMarkdownCodec.bodyAttributes

@@ -72,13 +72,16 @@ struct CustomSection: Identifiable, Codable, Equatable, Sendable {
     var name: String
     /// An SF Symbol name or an emoji. Rendering is the responsibility of the UI.
     var icon: String
+    /// Optional so sections saved before colors were introduced still decode.
+    var colorName: String?
     var modules: [SectionModule]
 
     init(id: UUID = UUID(), name: String = "Untitled section", icon: String = "square.grid.2x2",
-         modules: [SectionModule] = []) {
+         colorName: String? = nil, modules: [SectionModule] = []) {
         self.id = id
         self.name = name
         self.icon = icon
+        self.colorName = colorName
         self.modules = modules
     }
 }

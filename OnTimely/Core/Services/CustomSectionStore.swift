@@ -61,17 +61,18 @@ final class CustomSectionStore {
     }
 
     @discardableResult
-    func createSection(name: String, icon: String) throws -> CustomSection {
-        let section = CustomSection(name: try Self.validName(name), icon: Self.validIcon(icon))
+    func createSection(name: String, icon: String, colorName: String? = nil) throws -> CustomSection {
+        let section = CustomSection(name: try Self.validName(name), icon: Self.validIcon(icon), colorName: colorName)
         try commit(sections + [section])
         return section
     }
 
-    func updateSection(id: UUID, name: String, icon: String) throws {
+    func updateSection(id: UUID, name: String, icon: String, colorName: String? = nil) throws {
         var next = sections
         guard let index = next.firstIndex(where: { $0.id == id }) else { throw CustomSectionStoreError.sectionNotFound }
         next[index].name = try Self.validName(name)
         next[index].icon = Self.validIcon(icon)
+        if let colorName { next[index].colorName = colorName }
         try commit(next)
     }
 

@@ -19,10 +19,7 @@ struct HelpView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
-                        PageHeading(title: "Help", subtitle: "A guide to every part of OnTimely.")
-                        Text("Capture a task in Inbox, plan it into Active, and mark it Done after finishing and submitting. Calendar brings your plans together, and Notes gives your ideas a place to stay.")
-                            .font(.system(size: 13)).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        PageHeading(title: "Help")
                         contents(proxy: proxy)
                         TaskSeparator()
                         ForEach(HelpGuide.chapters) { chapter in
@@ -51,7 +48,7 @@ struct HelpView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 8)], spacing: 8) {
                 ForEach(HelpGuide.chapters) { chapter in
                     contentsButton(chapter.section.rawValue, symbol: chapter.section.symbol,
-                                   id: chapter.id, proxy: proxy)
+                                   id: chapter.id, proxy: proxy, color: chapter.section.accent)
                 }
                 contentsButton("Permissions", symbol: "lock.shield", id: "permissions", proxy: proxy)
                 contentsButton("Settings & shortcuts", symbol: "gearshape", id: "settings", proxy: proxy)
@@ -60,13 +57,13 @@ struct HelpView: View {
     }
 
     private func contentsButton(_ title: String, symbol: String, id: String,
-                                proxy: ScrollViewProxy) -> some View {
+                                proxy: ScrollViewProxy, color: Color = TaskStyle.secondary) -> some View {
         Button {
             if reduceMotion { proxy.scrollTo(id, anchor: .top) }
             else { withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .top) } }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: symbol).frame(width: 16).foregroundStyle(TaskStyle.coral)
+                Image(systemName: symbol).frame(width: 16).foregroundStyle(color)
                 Text(title).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
@@ -83,7 +80,7 @@ private struct HelpChapterView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HelpSectionHeading(title: "\(chapter.number). \(chapter.section.rawValue)",
-                               symbol: chapter.section.symbol, summary: chapter.summary)
+                               symbol: chapter.section.symbol, color: chapter.section.accent)
             ForEach(chapter.features) { feature in HelpFeatureView(feature: feature) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -93,18 +90,13 @@ private struct HelpChapterView: View {
 private struct HelpSectionHeading: View {
     let title: String
     let symbol: String
-    let summary: String
+    var color: Color = TaskStyle.secondary
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol).font(.system(size: 20, weight: .regular))
-                .foregroundStyle(TaskStyle.coral).frame(width: 24).padding(.top, 2)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.system(size: 19, weight: .semibold)).accessibilityAddTraits(.isHeader)
-                Text(summary).font(.system(size: 13)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+                .foregroundStyle(color).frame(width: 24).accessibilityHidden(true)
+            Text(title).font(.system(size: 19, weight: .semibold, design: .rounded)).accessibilityAddTraits(.isHeader)
         }
     }
 }
@@ -128,8 +120,7 @@ private struct HelpPermissionsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            HelpSectionHeading(title: "Permissions", symbol: "lock.shield",
-                               summary: "Give reminders and calendar refreshes the access they need.")
+            HelpSectionHeading(title: "Permissions", symbol: "lock.shield")
             HelpFeatureView(feature: HelpFeature("Allow notifications",
                 "OnTimely needs notification access to deliver suggested-start, latest-start and submission reminders. Choose Allow when macOS asks. If you previously declined, open System Settings → Notifications → OnTimely and turn on Allow notifications. You can also choose how banners and sounds appear there."))
             VStack(alignment: .leading, spacing: 10) {
@@ -171,21 +162,32 @@ private struct HelpPermissionsSection: View {
 }
 
 private struct HelpSettingsSection: View {
-    private let shortcuts: [(action: String, keys: String)] = [
-        ("Inbox", "⌘1"), ("Active", "⌘2"), ("Done", "⌘3"),
-        ("Calendar", "⌘4"), ("Notes", "⌘5"),
-        ("Add task · New note while in Notes", "⌘N"),
-        ("Settings", "⌘,"), ("Help", "⌘⇧/"),
-        ("Save the current note", "⌘S"),
-        ("Bold · Italic · Underline in Notes", "⌘B · ⌘I · ⌘U"),
-        ("Add a task from the quick entry field", "Return"),
-        ("Close quick entry or cancel a dialog", "Escape")
-    ]
+    @Environment(AppRuntime.self) private var runtime
+
+    private var quickAddLabel: String {
+        guard let quickAdd = runtime.quickAdd, quickAdd.shortcutError == nil else { return "Unavailable" }
+        return quickAdd.shortcut.label
+    }
+
+    private var shortcuts: [(action: String, keys: String)] {
+        [
+            ("Quick Add from any app", quickAddLabel),
+            ("Today", "⌘0"), ("Inbox", "⌘1"), ("Active", "⌘2"), ("Done", "⌘3"),
+            ("Calendar", "⌘4"), ("Notes", "⌘5"), ("Payments", "⌘6"),
+            ("Add task, note or subscription in the current section", "⌘N"),
+            ("Settings", "⌘,"), ("Help", "⌘⇧/"),
+            ("Save the current note", "⌘S"),
+            ("Bold · Italic · Underline in Notes", "⌘B · ⌘I · ⌘U"),
+            ("Add a task from the quick entry field", "Return"),
+            ("Close quick entry or cancel a dialog", "Escape")
+        ]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            HelpSectionHeading(title: "Settings & shortcuts", symbol: "gearshape",
-                               summary: "Make OnTimely fit the way you work.")
+            HelpSectionHeading(title: "Settings & shortcuts", symbol: "gearshape")
+            HelpFeatureView(feature: HelpFeature("Quick Add from any app",
+                "While OnTimely is running, use your Quick Add shortcut, type a task name and press Return to save it to Inbox. Escape discards the draft. Clicking outside hides it until you open Quick Add again. Choose a shortcut or turn it off in Settings. You can also choose File → Quick Add."))
             HelpFeatureView(feature: HelpFeature("First launch setup",
                 "The setup helper appears the first time you open OnTimely. Choose your reminder defaults and update preferences, or use the current settings to continue. You can change these choices later in Settings."))
             HelpFeatureView(feature: HelpFeature("New task defaults",
@@ -194,6 +196,8 @@ private struct HelpSettingsSection: View {
                 "Turn automatic update checks on or off in Settings. With checks enabled, you can also choose to download and install updates automatically; automatic updates install when you quit the app. Use Check for Updates in Settings or the OnTimely menu to check manually."))
             HelpFeatureView(feature: HelpFeature("About OnTimely",
                 "Choose OnTimely → About OnTimely in the menu bar to see your installed version and build, credits, and links to the website and GitHub repository."))
+            HelpFeatureView(feature: HelpFeature("My Sections",
+                "Click the plus beside My Sections. Choose a name, color and symbol or emoji. Right-click a section to change its appearance. Choose Add modules to place text, pictures, calendars or web pages on the grid."))
             HelpFeatureView(feature: HelpFeature("Your saved work",
                 "Tasks and notes are saved locally on this Mac and stay available after reopening the app. Calendar subscriptions fetch updates from their connected calendar while OnTimely is running."))
             SettingsLink { Label("Open Settings", systemImage: "gearshape") }
@@ -220,7 +224,6 @@ private struct HelpSettingsSection: View {
 private struct HelpChapter: Identifiable {
     let number: Int
     let section: AppSection
-    let summary: String
     let features: [HelpFeature]
     var id: String { section.rawValue }
 }
@@ -238,9 +241,17 @@ private struct HelpFeature: Identifiable {
 
 private enum HelpGuide {
     static let chapters: [HelpChapter] = [
-        HelpChapter(number: 1, section: .inbox, summary: "Capture first. Make a plan when you’re ready.", features: [
+        HelpChapter(number: 1, section: .today, features: [
+            HelpFeature("Read the day",
+                "Today opens on launch. It shows work that needs attention, tasks in progress and plans with a first reminder today. The first available task appears at the top. Snoozed tasks stay in the list. The count includes every task you finished today, even from Inbox."),
+            HelpFeature("Plan a task",
+                "Choose Plan a task to start with today as the deadline. You can change it in the planner. For a quick entry without reminders, press ⌘N to open Inbox."),
+            HelpFeature("Look ahead",
+                "Tomorrow lists upcoming starts and deadlines. A task you start today can have a deadline tomorrow. Click a row to review its plan.")
+        ]),
+        HelpChapter(number: 2, section: .inbox, features: [
             HelpFeature("Add tasks quickly",
-                "Choose + Add task, type a task name and press Return or choose Add task. The entry field stays open so you can capture another task immediately. Press Escape or Cancel to close it. ⌘N opens task entry from any section except Notes, where it creates a note."),
+                "Choose + Add task, type a task name and press Return or choose Add task. The entry field stays open so you can capture another task immediately. Press Escape or Cancel to close it. In Notes, ⌘N creates a note. In Payments, it opens Add subscription. Elsewhere it opens Inbox task entry."),
             HelpFeature("Keep unplanned tasks quiet",
                 "Inbox tasks do not send reminders. Use Inbox for anything you want to remember before deciding when to start. If a task is already finished, click its circle to move it straight to Done."),
             HelpFeature("Plan a task in three steps",
@@ -254,29 +265,29 @@ private enum HelpGuide {
             HelpFeature("Activate, rename or delete",
                 "Choose Activate reminders on the review to move the task to Active. Cancel closes the plan without applying your draft. Use the task’s three-dot menu or right-click to Rename or Delete; deletion asks for confirmation.")
         ]),
-        HelpChapter(number: 2, section: .active, summary: "Know what needs attention, and keep each deadline moving.", features: [
+        HelpChapter(number: 3, section: .active, features: [
             HelpFeature("Read your task status",
-                "Planned tasks are grouped into Needs attention, Working and Later. Each task shows its deadline, start time and current status, including approaching deadlines and overdue work. The list updates as your plan reaches each reminder checkpoint."),
+                "Needs attention and In progress come first. Upcoming tasks are grouped by their first reminder under Today, Tomorrow or Later. Click a group heading to collapse or expand it."),
             HelpFeature("Suggested-start reminders",
-                "When it is time to begin, choose I’m Working in the app or notification. This confirms that you have started and stops reminders for that start phase. The task remains Active until you mark it submitted or done."),
+                "Choose Start in the task row or I’m Working in the notification. This confirms that you have started and stops reminders for that start phase. The task remains Active until you mark it submitted or done."),
             HelpFeature("Latest-start reminders",
-                "Latest start is a separate checkpoint. Even if you confirmed the earlier suggested start, OnTimely can ask again at latest start. Choose Yes, I’m Working to confirm that checkpoint. Confirming a start checkpoint does not stop submission reminders."),
+                "Latest start is a separate checkpoint. Even if you confirmed the earlier suggested start, OnTimely can ask again at latest start. Choose Confirm if you already started, or Start if you are just beginning. Confirming a start checkpoint does not stop submission reminders."),
             HelpFeature("Submission reminders and completion",
-                "Near the deadline, OnTimely reminds you to finish and submit. Choose Submitted / Done only when the work is finished and any required submission is complete. This stops the task’s reminders and moves it to Done. Overdue tasks remain visible until you finish, move them to Inbox or delete them."),
+                "Near the deadline, OnTimely reminds you to finish and submit. Click the circle beside the task after finishing the work and any required submission. This stops the task’s reminders and moves it to Done. Overdue tasks remain visible until you finish, move them to Inbox or delete them."),
             HelpFeature("Snooze a reminder",
-                "Use Snooze to pause the current reminder phase for 5, 10, 15 or 30 minutes, or 1 hour. Notifications offer Snooze 10m. The task shows its snoozed-until time. Snoozing the current phase does not remove later checkpoints or your deadline."),
+                "Choose the sleep or muted bell icon beside a task to pause the current reminder phase for 5, 10, 15 or 30 minutes, or 1 hour. Notifications offer Snooze 10m. The task shows its snoozed-until time. Snoozing the current phase does not remove later checkpoints or your deadline."),
             HelpFeature("Inspect and edit a plan",
-                "Expand Timing details for your start checkpoints, deadline, planned window, submission reminder start and repeat interval. Personal tasks also show estimated work and safety buffer. Click the task title or choose Edit plan from its menu to change the plan, then choose Save plan."),
+                "Click the task title to see start checkpoints, deadline, planned window and reminder times. Personal tasks also show estimated work and safety buffer. Hover over a row and click the pencil to edit, or choose Edit plan below the details or from the task menu."),
             HelpFeature("Use notifications and task menus",
                 "Click a task notification to open and highlight the task, or use its available working, snooze and completion actions directly. The three-dot menu and right-click menu also let you rename a task, move it back to Inbox to stop reminders, or delete it after confirmation.")
         ]),
-        HelpChapter(number: 3, section: .calendar, summary: "See your schedule and connect calendar assignments.", features: [
+        HelpChapter(number: 4, section: .calendar, features: [
             HelpFeature("Browse Month and Day views",
-                "Switch between Month and Day, use the arrows to move through dates, and choose Today to return to the current date. Click a day in Month to open its timeline. Days with more than three plans show a more button to reveal the day. In Day view, choose Now to scroll to the current time, or click the plan count to show the day’s task list."),
+                "Switch between Month and Day, use the arrows to move through dates, and choose Today to return to the current date. Click a day in Month to open its timeline. The number of plans shown depends on the window height. A plus with a number indicates more plans. Click it to open that day. In Day view, choose Now to scroll to the current time, or click the plan count to show the day’s task list."),
             HelpFeature("Read and open calendar plans",
                 "Calendar shows tasks with a planned start and deadline, including completed plans. Blue marks later or snoozed work, green marks working, coral marks start or submission reminders, and red marks latest-start or overdue work. Completed plans are muted with a checkmark. Click a task block or task in the day list to see its details and use the same actions as Active."),
             HelpFeature("Create a task on a day",
-                "Right-click a day in Month or empty space in Day and choose New task. Enter the task name, then plan its deadline, duration and start with the selected day as your starting point. If you cancel planning after creating the task, it remains in Inbox."),
+                "Click the plus beside Import calendar, or right-click a day and choose New task. Enter the task name, then plan its deadline, duration and start with the selected day as your starting point. If you cancel planning after creating the task, it remains in Inbox."),
             HelpFeature("Open a webcal link with OnTimely",
                 "When opening a webcal subscription link, choose OnTimely as the application. OnTimely opens the calendar import dialog with the link already filled in. You can also choose Import calendar and paste your webcal or HTTPS subscription link manually."),
             HelpFeature("Preview and select assignments",
@@ -292,25 +303,29 @@ private enum HelpGuide {
             HelpFeature("Disconnect a calendar",
                 "In Import calendar, choose Disconnect next to a connected calendar and confirm. Disconnecting stops further calendar refreshes and keeps tasks you already imported. Calendar links are stored in Keychain; see Permissions below if macOS asks for access during a refresh.")
         ]),
-        HelpChapter(number: 4, section: .notes, summary: "Write, format and save the details around your work.", features: [
+        HelpChapter(number: 5, section: .notes, features: [
             HelpFeature("Create and switch notes",
-                "Choose New note, or press ⌘N while Notes is selected. Click a note in the list to open it; each row shows its title and a short preview. Edit the title at the top of the note and write in the editor below."),
+                "Choose New note, or press ⌘N while Notes is selected. Click a note in the list to open it; each row shows its title and a short preview. Edit the title at the top of the note and write below. The button beside Notes hides or shows the list."),
             HelpFeature("Format text and headings",
-                "Select text and use the toolbar for bold, italic, underline or strikethrough. Choose Body, Title, Heading or Subheading from the paragraph style menu, and choose a text size from 12 to 36 points. Bold, italic and underline also use ⌘B, ⌘I and ⌘U. Scroll the formatting toolbar horizontally if all controls do not fit."),
+                "Use the Aa menu for paragraph styles and text sizes. Use the toolbar for bold, italic and underline. Strikethrough is in the three-dot formatting menu. Bold, italic and underline also use ⌘B, ⌘I and ⌘U. Scroll the formatting toolbar horizontally if all controls do not fit."),
             HelpFeature("Lists and checklists",
                 "The Lists menu creates bulleted lists, numbered lists and checklists. Toggle a checklist item by clicking its checkbox or using Check or uncheck item in the menu. Checklists organize your note; they do not create deadline tasks or reminders."),
             HelpFeature("Links, quotes and code",
-                "Choose Link in the toolbar to insert a web or email link with optional display text. Use Inline code for code within a sentence. The three-dot formatting menu adds a Quote or Code block. Standard text selection, copy, paste and undo work in the editor."),
+                "Choose Link in the toolbar to insert a web or email link with optional display text. Open the three-dot formatting menu for Inline code, Quote or Code block. Standard text selection, copy, paste and undo work in the editor."),
             HelpFeature("Automatic and manual saving",
-                "Changes to a note’s title and content save automatically as you write. The status changes from Saving… to Saved. Choose Save or press ⌘S to save immediately. If saving fails, use Retry. Leaving Notes or switching notes also saves pending edits."),
+                "Changes to a note’s title and content save automatically as you write. A checkmark beside the title means your changes are saved. While edits are pending, choose Save or press ⌘S to save immediately. If saving fails, use Retry. Leaving Notes or switching notes also saves pending edits."),
             HelpFeature("Delete a note",
-                "Use the note’s three-dot menu, or right-click it in the list, and choose Delete note. Confirm to permanently remove it. Notes stay separate from your tasks and do not send reminders."),
+                "Use the note’s three-dot menu, or right-click it in the list, and choose Delete note. Confirm to permanently remove it. Notes stay separate from your tasks and do not send reminders.")
+        ]),
+        HelpChapter(number: 6, section: .subscriptions, features: [
             HelpFeature("Track subscriptions",
                 "Open Payments below Notes. Add the cost, renewal date, billing cycle and how many days early to be reminded. Select a calendar date to see its renewals. Choose 1, 3, 6 or 12 months and a currency for the spending forecast. Hover over a chart slice to see its share, and click a category to see the subscriptions that contribute to it.")
         ]),
-        HelpChapter(number: 5, section: .done, summary: "Keep a record of finished work, or give it another start.", features: [
+        HelpChapter(number: 7, section: .done, features: [
             HelpFeature("Find completed tasks",
-                "Tasks completed from Inbox, Active or Calendar appear here, most recently completed first. Each task shows when you finished it. If it had a deadline, expand Details to see the original deadline. Completed tasks no longer send reminders."),
+                "Tasks completed from Today, Inbox, Active or Calendar appear here, most recently completed first. Each task shows when you finished it. If it had a deadline, expand Details to see the original deadline. Completed tasks no longer send reminders."),
+            HelpFeature("Undo a completion",
+                "Choose Undo in the confirmation at the bottom of the window within seven seconds. Your last completed task returns to its previous list with its plan and snooze intact."),
             HelpFeature("Reopen in Inbox",
                 "Choose Reopen in Inbox from the task’s three-dot or right-click menu. The task returns to Inbox with reminders off. Plan and activate it again when you want a new schedule. Completing an imported assignment keeps it completed through later calendar refreshes."),
             HelpFeature("Rename or remove finished work",

@@ -11,131 +11,21 @@ struct MainView: View {
     @State private var renamingTask: TaskItem?
     @State private var customSectionEditor: CustomSectionEditorRequest?
     @State private var pendingSectionDeletion: CustomSection?
-    @State private var composerVisible = false
-    @State private var composerFocusRequest = UUID()
 
     var body: some View {
         NavigationSplitView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("OnTimely").font(.system(size: 20, weight: .semibold))
-                    .padding(.horizontal, 12)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        VStack(spacing: 4) {
-                            ForEach(AppSection.allCases.filter { $0 != .help }) { section in
-                                SidebarSectionButton(section: section,
-                                                     count: count(in: section),
-                                                     selected: runtime.selectedCustomSectionID == nil && runtime.section == section) {
-                                    runtime.section = section
-                                }
-                            }
-                        }
-                        if let sectionStore = runtime.customSectionStore {
-                            if !sectionStore.sections.isEmpty {
-                                Text("CUSTOM SECTIONS")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .tracking(0.7)
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 12)
-                                    .padding(.top, 4)
-                            }
-                            VStack(spacing: 4) {
-                                ForEach(sectionStore.sections, id: \.id) { section in
-                                    CustomSectionSidebarButton(
-                                        section: section,
-                                        selected: runtime.selectedCustomSectionID == section.id
-                                    ) {
-                                        selectCustomSection(id: section.id)
-                                    }
-                                    .contextMenu {
-                                        Button("Edit section", systemImage: "pencil") {
-                                            customSectionEditor = CustomSectionEditorRequest(section: section)
-                                        }
-                                        Button("Delete section", systemImage: "trash", role: .destructive) {
-                                            pendingSectionDeletion = section
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Label("Custom sections unavailable", systemImage: "exclamationmark.triangle")
-                                    .font(.system(size: 11, weight: .medium))
-                                Text("Saved data was left unchanged. See the OnTimely error for details.")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 4)
-                            .help("The local custom section data could not be loaded; its file was left unchanged.")
-                        }
-                        Button {
-                            customSectionEditor = CustomSectionEditorRequest(section: nil)
-                        } label: {
-                            Label("Add section", systemImage: "plus")
-                                .font(.system(size: 13, weight: .medium))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(12)
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(customSectionsUnavailable ? Color.secondary : TaskStyle.coral)
-                        .disabled(customSectionsUnavailable)
-                        .help(customSectionsUnavailable ? "Custom sections are unavailable." : "Create a custom section")
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                Spacer(minLength: 0)
-                VStack(spacing: 4) {
-                    SidebarSectionButton(section: .help, count: 0,
-                                         selected: runtime.selectedCustomSectionID == nil && runtime.section == .help) {
-                        runtime.showHelp()
-                    }
-                    .help("Help (⌘⇧/)")
-                    SettingsLink {
-                        HStack(spacing: 12) {
-                            Image(systemName: "gearshape").frame(width: 20)
-                            Text("Settings")
-                            Spacer(minLength: 8)
-                        }
-                        .font(.system(size: 13)).padding(12)
-                    }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .help("Settings (⌘,)")
-                }
-            }
-            .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .foregroundStyle(TaskStyle.text).background(TaskStyle.sidebar)
-            .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 260)
+            sidebar
+                .navigationSplitViewColumnWidth(min: 184, ideal: 214, max: 280)
         } detail: {
-            if let sectionID = runtime.selectedCustomSectionID,
-               let sectionStore = runtime.customSectionStore,
-               sectionStore.sections.contains(where: { $0.id == sectionID }) {
-                CustomSectionCanvasView(sectionID: sectionID, store: sectionStore, tasks: tasks,
-                                        onPlan: { planningTask = $0 }, onRename: { renamingTask = $0 })
-            } else {
-                switch runtime.section {
-                case .inbox:
-                    InboxView(tasks: tasks.filter { $0.status == .inbox },
-                              composerVisible: $composerVisible, focusRequest: composerFocusRequest,
-                              onPlan: { planningTask = $0 }, onRename: { renamingTask = $0 })
-                case .active:
-                    ActiveView(tasks: tasks.filter { $0.status == .active },
-                               onPlan: { planningTask = $0 }, onRename: { renamingTask = $0 })
-                case .calendar:
-                    TaskCalendarView(tasks: tasks,
-                                     onPlan: { planningTask = $0 }, onRename: { renamingTask = $0 })
-                case .notes:
-                    NotesView()
-                case .subscriptions:
-                    SubscriptionsView()
-                case .done:
-                    DoneView(tasks: tasks.filter { $0.status == .completed }, onRename: { renamingTask = $0 })
-                case .help:
-                    HelpView()
+            detail
+                .overlay(alignment: .bottom) {
+                    if let completion = runtime.lastCompletion,
+                       tasks.contains(where: { $0.id == completion.taskID && $0.reminderRevision == completion.id }) {
+                        CompletionNotice(completion: completion)
+                    }
                 }
-            }
         }
+        .toolbar(removing: titleItem)
         .tint(TaskStyle.coral)
         .environment(\.showsNotificationNotice, tasks.contains { $0.status == .active })
         .frame(minWidth: 720, minHeight: 420)
@@ -165,28 +55,149 @@ struct MainView: View {
         } message: {
             Text("Deleting this section also permanently removes all of its modules and their content.")
         }
-        .onChange(of: runtime.section) { _, section in
-            if section != .inbox { composerVisible = false }
-        }
         .onReceive(NotificationCenter.default.publisher(for: .showMainWindow)) { _ in openWindow(id: "main") }
-        .onReceive(NotificationCenter.default.publisher(for: .focusQuickAdd)) { _ in
-            composerVisible = true
-            composerFocusRequest = UUID()
-            openWindow(id: "main")
-            NSApplication.shared.activate(ignoringOtherApps: true)
-        }
         .task { runtime.start() }
     }
 
-    private func count(in section: AppSection) -> Int {
+    // Leave the system sidebar toggle and window controls in place.
+    private var titleItem: ToolbarDefaultItemKind? {
+        if #available(macOS 15, *) { return .title }
+        return nil
+    }
+
+    @ViewBuilder private var detail: some View {
+        if let sectionID = runtime.selectedCustomSectionID,
+           let sectionStore = runtime.customSectionStore,
+           sectionStore.sections.contains(where: { $0.id == sectionID }) {
+            CustomSectionCanvasView(sectionID: sectionID, store: sectionStore, tasks: tasks,
+                                    onPlan: { planningTask = $0 }, onRename: { renamingTask = $0 })
+        } else {
+            switch runtime.section {
+            case .today:
+                TodayView(tasks: tasks, onPlan: { planningTask = $0 }, onRename: { renamingTask = $0 })
+            case .inbox:
+                InboxView(tasks: tasks.filter { $0.status == .inbox },
+                          onPlan: { planningTask = $0 }, onRename: { renamingTask = $0 })
+            case .active:
+                ActiveView(tasks: tasks.filter { $0.status == .active },
+                           onPlan: { planningTask = $0 }, onRename: { renamingTask = $0 })
+            case .calendar:
+                TaskCalendarView(tasks: tasks,
+                                 onPlan: { planningTask = $0 }, onRename: { renamingTask = $0 })
+            case .notes:
+                NotesView()
+            case .subscriptions:
+                SubscriptionsView()
+            case .done:
+                DoneView(tasks: tasks.filter { $0.status == .completed }, onRename: { renamingTask = $0 })
+            case .help:
+                HelpView()
+            }
+        }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if #available(macOS 15, *) {
+                HStack(spacing: 6) {
+                    NotebookIllustration.clock.frame(width: 28, height: 28)
+                    Text("OnTimely").font(.system(size: 19, weight: .bold, design: .rounded))
+                }
+                .padding(.horizontal, 8)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(AppSection.allCases.filter { $0 != .help }) { section in
+                        SidebarSectionButton(section: section, count: count(in: section),
+                                             selected: runtime.selectedCustomSectionID == nil && runtime.section == section) {
+                            runtime.section = section
+                        }
+                    }
+                    customSections
+                        .padding(.top, 16)
+                }
+                .padding(.horizontal, 3).padding(.vertical, 3)
+            }
+            VStack(spacing: 2) {
+                SidebarSectionButton(section: .help, count: nil,
+                                     selected: runtime.selectedCustomSectionID == nil && runtime.section == .help) {
+                    runtime.showHelp()
+                }
+                .help("Help (⌘⇧/)")
+                SettingsLink {
+                    HStack(spacing: 10) {
+                        Image(systemName: "gearshape").frame(width: 20)
+                        Text("Settings")
+                        Spacer(minLength: 0)
+                    }
+                    .font(.system(size: 13)).foregroundStyle(TaskStyle.secondary)
+                    .modifier(SidebarRow(selected: false, accent: TaskStyle.secondary))
+                }
+                .buttonStyle(.plain)
+                .help("Settings (⌘,)")
+            }
+            .padding(.horizontal, 3)
+        }
+        .padding(.horizontal, 9).padding(.top, 14).padding(.bottom, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .foregroundStyle(TaskStyle.text).background(TaskStyle.sidebar)
+    }
+
+    @ViewBuilder private var customSections: some View {
+        if let store = runtime.customSectionStore {
+            VStack(spacing: 2) {
+                HStack {
+                    Text("My Sections")
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 4)
+                    Button { customSectionEditor = CustomSectionEditorRequest(section: nil) } label: {
+                        Image(systemName: "plus").font(.system(size: 12, weight: .medium))
+                            .frame(width: 24, height: 24).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).help("Add section").accessibilityLabel("Add section")
+                }
+                .foregroundStyle(TaskStyle.secondary)
+                .padding(.leading, 11).padding(.trailing, 5).padding(.bottom, 3)
+                ForEach(store.sections) { section in
+                    let selected = runtime.selectedCustomSectionID == section.id
+                    Button { selectCustomSection(id: section.id) } label: {
+                        HStack(spacing: 10) {
+                            SectionIcon(section: section).frame(width: 20)
+                            Text(section.name).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .font(.system(size: 14, weight: selected ? .medium : .regular))
+                        .modifier(SidebarRow(selected: selected, accent: section.sectionColor.ink))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(section.name)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .help(section.name)
+                    .contextMenu {
+                        Button("Edit section", systemImage: "pencil") {
+                            customSectionEditor = CustomSectionEditorRequest(section: section)
+                        }
+                        Button("Delete section", systemImage: "trash", role: .destructive) {
+                            pendingSectionDeletion = section
+                        }
+                    }
+                }
+            }
+        } else {
+            Label("Custom sections unavailable", systemImage: "exclamationmark.triangle")
+                .font(TaskStyle.metadata).foregroundStyle(TaskStyle.secondary)
+                .padding(.horizontal, 10)
+                .help("The local custom section data could not be loaded. Its file was left unchanged.")
+        }
+    }
+
+    private func count(in section: AppSection) -> Int? {
         switch section {
         case .inbox: tasks.filter { $0.status == .inbox }.count
         case .active: tasks.filter { $0.status == .active }.count
-        case .calendar: tasks.filter { CalendarTaskSchedule(task: $0) != nil }.count
         case .notes: notes.count
-        case .subscriptions: 0
-        case .done: tasks.filter { $0.status == .completed }.count
-        case .help: 0
+        case .today, .calendar, .done, .subscriptions, .help: nil
         }
     }
 
@@ -205,13 +216,9 @@ struct MainView: View {
     }
 
     private func selectCustomSection(id: UUID) {
-        composerVisible = false
+        runtime.quickAddRequest = nil
+        runtime.highlightedTaskID = nil
         runtime.selectedCustomSectionID = id
-    }
-
-    private var customSectionsUnavailable: Bool {
-        guard let _ = runtime.customSectionStore else { return true }
-        return false
     }
 }
 
@@ -220,62 +227,80 @@ private struct CustomSectionEditorRequest: Identifiable {
     let section: CustomSection?
 }
 
-private struct SidebarSectionButton: View {
-    let section: AppSection
-    let count: Int
-    let selected: Bool
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: section.symbol).frame(width: 20)
-                Text(section.rawValue).lineLimit(1)
-                Spacer(minLength: 8)
-                if count > 0 { Text("\(count)").font(TaskStyle.metadata).foregroundStyle(.secondary).monospacedDigit() }
-            }
-            .font(.system(size: section == .help ? 13 : 14, weight: selected ? .medium : .regular))
-            .padding(12)
-            .foregroundStyle(selected ? TaskStyle.coral : section == .help ? Color.secondary : TaskStyle.text)
-            .background(selected ? TaskStyle.selection : hovering ? TaskStyle.hover : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 6))
-            .contentShape(Rectangle())
+extension AppSection {
+    var accent: Color {
+        switch self {
+        case .today: TaskStyle.honey
+        case .inbox: TaskStyle.blue
+        case .active: TaskStyle.terracotta
+        case .calendar: TaskStyle.coral
+        case .notes: TaskStyle.ochre
+        case .subscriptions: TaskStyle.teal
+        case .done: TaskStyle.sage
+        case .help: TaskStyle.secondary
         }
-        .buttonStyle(.plain).onHover { hovering = $0 }
-        .accessibilityLabel(section == .help || section == .subscriptions ? section.rawValue : "\(section.rawValue), \(count) \(section == .notes ? "notes" : "tasks")")
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }
 
-private struct CustomSectionSidebarButton: View {
-    let section: CustomSection
+private struct SidebarSectionButton: View {
+    let section: AppSection
+    let count: Int?
     let selected: Bool
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                if let image = NSImage(systemSymbolName: section.icon, accessibilityDescription: section.name) {
-                    Image(nsImage: image).frame(width: 20)
-                } else {
-                    Text(section.icon).frame(width: 20)
+            HStack(spacing: 10) {
+                icon.frame(width: 20).foregroundStyle(section.accent)
+                Text(section.rawValue).lineLimit(1)
+                Spacer(minLength: 4)
+                if let count, count > 0 {
+                    Text("\(count)").font(TaskStyle.metadata).foregroundStyle(TaskStyle.secondary).monospacedDigit()
                 }
-                Text(section.name).lineLimit(1)
-                Spacer(minLength: 8)
             }
-            .font(.system(size: 14, weight: selected ? .medium : .regular))
-            .padding(12)
-            .foregroundStyle(selected ? TaskStyle.coral : TaskStyle.text)
-            .background(selected ? TaskStyle.selection : hovering ? TaskStyle.hover : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 6))
-            .contentShape(Rectangle())
+            .font(.system(size: section == .help ? 13 : 14, weight: selected ? .semibold : .regular))
+            .foregroundStyle(section == .help ? TaskStyle.secondary : TaskStyle.text)
+            .modifier(SidebarRow(selected: selected, accent: section.accent))
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityLabel(section.name)
+        .accessibilityLabel(section.rawValue)
+        .accessibilityValue(count.map { "\($0) \(section == .notes ? "notes" : "tasks")" } ?? "")
         .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
+    @ViewBuilder private var icon: some View {
+        if section == .calendar {
+            TimelineView(.everyMinute) { context in
+                Text("\(Calendar.autoupdatingCurrent.component(.day, from: context.date))")
+                    .font(.system(size: 10, weight: .bold, design: .rounded)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .padding(.top, 2)
+                    .frame(width: 17, height: 17)
+                    .overlay(alignment: .top) { Rectangle().fill(section.accent).frame(height: 3) }
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(section.accent, lineWidth: 1.3) }
+            }
+        } else {
+            Image(systemName: section.symbol).font(.system(size: section == .help ? 14 : 16, weight: .medium))
+        }
+    }
+}
+
+private struct SidebarRow: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
+    let selected: Bool
+    let accent: Color
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 10).frame(minHeight: 35)
+            .background(selected ? accent.opacity(0.14) : hovering ? TaskStyle.text.opacity(0.055) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 9))
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: hovering)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
     }
 }
 

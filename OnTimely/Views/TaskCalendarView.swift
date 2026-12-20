@@ -1,3 +1,4 @@
+import Foundation
 import SwiftData
 import SwiftUI
 
@@ -26,14 +27,20 @@ struct TaskCalendarView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { timeline in
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .top, spacing: 16) {
-                    PageHeading(title: "Calendar", subtitle: "Your plans, one day at a time.")
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    PageHeading(title: "Calendar")
                     Spacer(minLength: 8)
                     Button { runtime.requestCalendarImport() } label: {
                         Label("Import calendar", systemImage: "calendar.badge.plus")
                     }
                     .buttonStyle(QuietButtonStyle())
+                    Button { createTask(on: focusedDate) } label: {
+                        Image(systemName: "plus").frame(width: 12, height: 16)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityLabel("New task")
+                    .help("New task")
                 }
                 if showsNotificationNotice && runtime.permission != .allowed && runtime.permission != .unknown {
                     NotificationNotice()
@@ -47,7 +54,7 @@ struct TaskCalendarView: View {
                                         onCreate: createTask, onPlan: onPlan, onRename: onRename)
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .foregroundStyle(TaskStyle.text).background(TaskStyle.content).tint(TaskStyle.coral)
@@ -79,7 +86,7 @@ struct TaskCalendarView: View {
             Button { navigate(1) } label: { Image(systemName: "chevron.right") }
                 .buttonStyle(QuietButtonStyle())
                 .accessibilityLabel(mode == .month ? "Next month" : "Next day")
-            Text(dateTitle).font(.system(size: 16, weight: .semibold))
+            Text(dateTitle).font(TaskStyle.subheading)
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .accessibilityAddTraits(.isHeader)
         }
@@ -115,6 +122,7 @@ struct TaskCalendarView: View {
 }
 
 private struct CalendarMonthView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.calendar) private var calendar
     let month: Date
     let schedules: [CalendarTaskSchedule]
@@ -131,90 +139,124 @@ private struct CalendarMonthView: View {
     }
 
     var body: some View {
+        let dates = days
+        let weeks = max(1, dates.count / 7)
+        let firstDay = calendar.dateInterval(of: .month, for: month)?.start
         VStack(spacing: 0) {
-            if schedules.isEmpty {
-                Text("Right-click a day to create a task and plan it.")
-                    .font(TaskStyle.metadata).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 16)
-            }
             HStack(spacing: 0) {
                 ForEach(0..<7) { index in
-                    Text(weekdaySymbols[index]).font(TaskStyle.metadata).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                    Text(weekdaySymbols[index]).font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(TaskStyle.secondary)
+                        .frame(maxWidth: .infinity).frame(height: 28)
                 }
             }
-            TaskSeparator()
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(0..<(days.count / 7), id: \.self) { week in
-                        HStack(spacing: 0) {
-                            ForEach(0..<7) { weekday in
-                                let day = days[week * 7 + weekday]
-                                CalendarMonthDay(day: day,
-                                                 inMonth: calendar.isDate(day, equalTo: month, toGranularity: .month),
-                                                 schedules: TaskCalendarLayout.schedules(schedules, on: day, calendar: calendar),
-                                                 now: now, onDay: onDay, onCreate: onCreate,
-                                                 onPlan: onPlan, onRename: onRename)
-                                if weekday < 6 { Rectangle().fill(TaskStyle.separator).frame(width: 1) }
+            GeometryReader { geometry in
+                // Keep at least one event legible in very short windows. Only those windows scroll.
+                let height = max(56, (geometry.size.height / CGFloat(weeks)).rounded(.down))
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(0..<(dates.count / 7), id: \.self) { week in
+                            HStack(spacing: 0) {
+                                ForEach(0..<7) { weekday in
+                                    let day = dates[week * 7 + weekday]
+                                    CalendarMonthDay(day: day,
+                                                     inMonth: calendar.isDate(day, equalTo: month, toGranularity: .month),
+                                                     schedules: plans(on: day),
+                                                     height: height, now: now, onDay: onDay, onCreate: onCreate,
+                                                     onPlan: onPlan, onRename: onRename)
+                                        .overlay(alignment: .trailing) {
+                                            if weekday < 6 {
+                                                Rectangle().fill(TaskStyle.separator.opacity(0.7))
+                                                    .frame(width: 0.5).allowsHitTesting(false)
+                                            }
+                                        }
+                                }
+                            }
+                            .frame(height: height)
+                            .overlay(alignment: .top) {
+                                Rectangle().fill(TaskStyle.separator).frame(height: 0.75).allowsHitTesting(false)
                             }
                         }
-                        .frame(height: 188)
-                        TaskSeparator()
                     }
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .id(firstDay)
+                .transition(.opacity)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: firstDay)
             }
-            .overlay { Rectangle().strokeBorder(TaskStyle.separator, lineWidth: 1).allowsHitTesting(false) }
         }
+    }
+
+    private func plans(on day: Date) -> [CalendarTaskSchedule] {
+        let entries = TaskCalendarLayout.schedules(schedules, on: day, calendar: calendar)
+        // Preserve chronological order within each set while giving open plans the visible slots.
+        return entries.filter { $0.task.status == .active } + entries.filter { $0.task.status == .completed }
     }
 }
 
 private struct CalendarMonthDay: View {
     @Environment(\.calendar) private var calendar
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
     let day: Date
     let inMonth: Bool
     let schedules: [CalendarTaskSchedule]
+    let height: CGFloat
     let now: Date
     let onDay: (Date) -> Void
     let onCreate: (Date) -> Void
     let onPlan: (TaskItem) -> Void
     let onRename: (TaskItem) -> Void
     private var isToday: Bool { calendar.isDate(day, inSameDayAs: now) }
+    private var capacity: Int { max(1, Int((height - 30) / 20)) }
+
+    private var background: Color {
+        if hovered { return TaskStyle.hover }
+        if isToday { return TaskStyle.terracotta.opacity(0.06) }
+        if !inMonth { return TaskStyle.sidebar.opacity(0.7) }
+        return calendar.isDateInWeekend(day) ? TaskStyle.sidebar.opacity(0.45) : TaskStyle.content
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        ZStack(alignment: .topLeading) {
             Button { onDay(day) } label: {
-                HStack {
-                    Spacer(minLength: 0)
+                HStack(spacing: 2) {
                     Text("\(calendar.component(.day, from: day))")
-                        .font(.system(size: 12, weight: isToday ? .semibold : .regular))
-                        .foregroundStyle(isToday ? TaskStyle.onCoral : inMonth ? TaskStyle.text : Color.secondary)
-                        .frame(width: 24, height: 24)
+                        .font(.system(size: 12, weight: isToday ? .bold : .medium, design: .rounded))
+                        .foregroundStyle(isToday ? TaskStyle.onCoral : inMonth ? TaskStyle.text : TaskStyle.secondary)
+                        .frame(width: 22, height: 22)
                         .background(isToday ? TaskStyle.coral : Color.clear, in: Circle())
+                    Spacer(minLength: 0)
+                    if schedules.count > capacity {
+                        ViewThatFits(in: .horizontal) {
+                            Text("+\(schedules.count - capacity) more").fixedSize()
+                            Text("+\(schedules.count - capacity)")
+                        }
+                        .lineLimit(1).font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(TaskStyle.coral).padding(.trailing, 3)
+                    }
                 }
-                .frame(maxWidth: .infinity).contentShape(Rectangle())
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Open \(day.formatted(date: .complete, time: .omitted)), \(schedules.count) planned tasks")
-            ForEach(schedules.prefix(3)) { schedule in
-                CalendarTaskButton(task: schedule.task, onPlan: onPlan, onRename: onRename) {
-                    CalendarMonthTask(schedule: schedule, day: day, now: now)
+            .help("Open day · Right-click to add a task")
+            VStack(spacing: 2) {
+                ForEach(schedules.prefix(capacity)) { schedule in
+                    CalendarTaskButton(task: schedule.task, onPlan: onPlan, onRename: onRename) {
+                        CalendarMonthTask(schedule: schedule, day: day, now: now)
+                    }
                 }
             }
-            if schedules.count > 3 {
-                Button("+\(schedules.count - 3) more") { onDay(day) }
-                    .font(.system(size: 11, weight: .medium)).buttonStyle(.plain)
-                    .foregroundStyle(TaskStyle.coral)
-                    .accessibilityLabel("Show all \(schedules.count) plans for \(day.formatted(date: .complete, time: .omitted))")
-            }
-            Button { onDay(day) } label: {
-                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).accessibilityHidden(true)
+            .padding(.top, 24)
         }
-        .padding(6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(!inMonth || calendar.isDateInWeekend(day) ? TaskStyle.hover.opacity(0.6) : TaskStyle.content)
+        .padding(.horizontal, 4).padding(.vertical, 3)
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(background)
         .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
         .contextMenu {
             Button { onCreate(day) } label: { Label("New task…", systemImage: "plus") }
         }
@@ -227,44 +269,49 @@ private struct CalendarMonthTask: View {
     let day: Date
     let now: Date
 
-    var body: some View {
-        HStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 1).fill(CalendarTaskAppearance.color(schedule.task, now: now)).frame(width: 3)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(timeLabel).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
-                Text(schedule.task.title).font(.system(size: 11, weight: .medium)).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if schedule.task.status == .completed {
-                Image(systemName: "checkmark").font(.system(size: 9)).foregroundStyle(.secondary)
-            }
-        }
-        .padding(.vertical, 5).padding(.horizontal, 4)
-        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-        .background(CalendarTaskAppearance.color(schedule.task, now: now).opacity(0.10), in: RoundedRectangle(cornerRadius: 4))
-        .contentShape(Rectangle())
+    private var finished: Bool { schedule.task.status == .completed }
+    private var due: Bool { calendar.isDate(schedule.end, inSameDayAs: day) }
+
+    private var mark: String {
+        if finished { return "checkmark" }
+        if schedule.task.snapshot.isSnoozed(at: now) { return "bell.slash.fill" }
+        if due { return "flag.fill" }
+        return calendar.isDate(schedule.start, inSameDayAs: day) ? "play.fill" : "minus"
     }
 
-    private var timeLabel: String {
-        if calendar.isDate(schedule.end, inSameDayAs: day) {
-            return "Due \(schedule.end.formatted(date: .omitted, time: .shortened))"
+    var body: some View {
+        let color = CalendarTaskAppearance.color(schedule.task, now: now)
+        GeometryReader { geometry in
+            HStack(spacing: 4) {
+                Image(systemName: mark).font(.system(size: 8, weight: .bold)).frame(width: 9)
+                Text(schedule.task.title)
+                    .font(.system(size: 11, weight: finished ? .regular : .medium))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if geometry.size.width >= 135, !finished, due || calendar.isDate(schedule.start, inSameDayAs: day) {
+                    Text((due ? schedule.end : schedule.start).formatted(date: .omitted, time: .shortened))
+                        .font(.system(size: 10)).monospacedDigit().fixedSize()
+                }
+            }
+            .foregroundStyle(color)
+            .padding(.horizontal, 4)
+            .frame(width: geometry.size.width, height: 18, alignment: .leading)
+            .background(color.opacity(finished ? 0.045 : 0.11), in: RoundedRectangle(cornerRadius: 5))
+            .contentShape(Rectangle())
         }
-        if calendar.isDate(schedule.start, inSameDayAs: day) {
-            return "Start \(schedule.start.formatted(date: .omitted, time: .shortened))"
-        }
-        return "Continues"
+        .frame(height: 18)
     }
 }
 
 enum CalendarTaskAppearance {
     static func color(_ task: TaskItem, now: Date) -> Color {
-        if task.status == .completed { return .secondary }
-        if task.snapshot.isSnoozed(at: now) { return TaskStyle.calendarPlanned }
+        if task.status == .completed { return TaskStyle.secondary }
+        if task.snapshot.isSnoozed(at: now) { return TaskStyle.blue }
         switch task.snapshot.attention(at: now) {
-        case .overdue, .mustStart: return .red
+        case .overdue, .mustStart: return TaskStyle.urgent
         case .submission, .shouldStart: return TaskStyle.coral
-        case .working: return TaskStyle.calendarWorking
-        case .later, .inactive: return TaskStyle.calendarPlanned
+        case .working: return TaskStyle.sage
+        case .later, .inactive: return TaskStyle.blue
         }
     }
 }
@@ -280,10 +327,17 @@ struct CalendarTaskButton<Content: View>: View {
         Button { presented = true } label: { content() }
             .buttonStyle(.plain)
             .accessibilityLabel("\(task.title), \(task.status == .completed ? "completed" : "planned task")")
-            .help("\(task.title) · \(task.suggestedStartDate.map(TaskFormatting.date) ?? "") → \(task.dueDate.map(TaskFormatting.date) ?? "")")
+            .accessibilityValue(timing)
+            .help("\(task.title) · \(timing)")
             .popover(isPresented: $presented, arrowEdge: .trailing) {
                 CalendarTaskPopover(task: task, onPlan: onPlan, onRename: onRename)
             }
+    }
+
+    private var timing: String {
+        let start = task.suggestedStartDate.map { "Start \(TaskFormatting.date($0))" }
+        let due = task.dueDate.map { "Due \(TaskFormatting.date($0))" }
+        return [start, due].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -315,7 +369,7 @@ private struct CalendarTaskPopover: View {
         }
         .frame(width: 440, height: 420)
         .foregroundStyle(TaskStyle.text).background(TaskStyle.content).tint(TaskStyle.coral)
-        .onChange(of: task.status) { _, status in if status == .inbox { dismiss() } }
+        .onChange(of: task.status) { _, _ in dismiss() }
         .onExitCommand { dismiss() }
     }
 }

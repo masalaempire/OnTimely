@@ -29,7 +29,7 @@ struct TaskPlanningView: View {
                 header
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text(screen.title).font(.system(size: 24, weight: .semibold))
+                        Text(screen.title).font(.system(size: 24, weight: .semibold, design: .rounded))
                             .accessibilityAddTraits(.isHeader)
                         switch screen {
                         case .due: dueQuestion
@@ -94,17 +94,11 @@ struct TaskPlanningView: View {
     }
 
     private var dueQuestion: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Choose the date and time you need to be finished.")
-                .font(.system(size: 13)).foregroundStyle(.secondary)
-            TaskDateTimePicker(label: "Deadline", selection: $draft.dueDate)
-        }
+        TaskDateTimePicker(label: "Deadline", selection: $draft.dueDate)
     }
 
     private var durationQuestion: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("An estimate is enough. Your safety buffer adds a little room.")
-                .font(.system(size: 13)).foregroundStyle(.secondary)
             HStack(spacing: 8) {
                 ForEach([15, 30, 60, 120], id: \.self) { minutes in
                     durationOption(durationLabel(minutes), selected: !customDuration && MinuteText.value(draft.estimatedText) == minutes) {
@@ -122,7 +116,6 @@ struct TaskPlanningView: View {
     }
 
     @ViewBuilder private func startQuestion(now: Date) -> some View {
-        Text("Choose a starting point for your reminders.").font(.system(size: 13)).foregroundStyle(.secondary)
         VStack(spacing: 8) {
             ForEach(PlanningStartChoice.allCases) { choice in
                 PlanningChoiceButton(title: choice.rawValue, subtitle: startDescription(choice), selected: draft.startChoice == choice) {
@@ -132,13 +125,8 @@ struct TaskPlanningView: View {
         }
         if draft.startChoice == .chosen {
             TaskDateTimePicker(label: "Suggested start", selection: $draft.chosenStartDate)
-            Text("This time stays as you edit other answers. If it becomes too late, choose an earlier time.")
-                .font(TaskStyle.metadata).foregroundStyle(.secondary)
         }
-        if let latest = draft.latestSafeStart {
-            Text("Latest safe start: \(TaskFormatting.date(latest))").font(TaskStyle.metadata).foregroundStyle(.secondary)
-            if latest <= now { immediateReminderNotice }
-        }
+        if let latest = draft.latestSafeStart, latest <= now { immediateReminderNotice }
     }
 
     @ViewBuilder private func review(now: Date) -> some View {
@@ -182,7 +170,7 @@ struct TaskPlanningView: View {
             Text(reminderSummary).font(TaskStyle.metadata).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        Text("Working confirmation stops current start reminders. A separate latest-start check can still occur. Submission reminders continue until you mark the task Done.")
+        Text("Starting a task keeps the latest-start check and submission reminders on.")
             .font(TaskStyle.metadata).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -222,8 +210,8 @@ struct TaskPlanningView: View {
             Text(title).font(.system(size: 13, weight: selected ? .medium : .regular))
                 .frame(maxWidth: .infinity).padding(.vertical, 12)
                 .foregroundStyle(selected ? TaskStyle.coral : TaskStyle.text)
-                .background(selected ? TaskStyle.selection : TaskStyle.hover, in: RoundedRectangle(cornerRadius: 6))
-                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? TaskStyle.coral : TaskStyle.separator, lineWidth: 1) }
+                .background(selected ? TaskStyle.selection : TaskStyle.hover, in: RoundedRectangle(cornerRadius: 10))
+                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? TaskStyle.coral.opacity(0.7) : Color.clear, lineWidth: 1) }
         }
         .buttonStyle(.plain).accessibilityAddTraits(selected ? [.isSelected] : [])
     }
@@ -253,7 +241,7 @@ struct TaskPlanningView: View {
         switch choice {
         case .now: "Reminders can begin as soon as you activate."
         case .latest: draft.latestSafeStart.map(TaskFormatting.date) ?? "Calculated from your estimate and buffer."
-        case .chosen: "Pick your own date and time."
+        case .chosen: TaskFormatting.date(draft.chosenStartDate)
         }
     }
 
@@ -319,8 +307,8 @@ private struct PlanningChoiceButton: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(selected ? TaskStyle.selection : TaskStyle.hover, in: RoundedRectangle(cornerRadius: 6))
-            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? TaskStyle.coral : TaskStyle.separator, lineWidth: 1) }
+            .background(selected ? TaskStyle.selection : TaskStyle.hover, in: RoundedRectangle(cornerRadius: 10))
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? TaskStyle.coral.opacity(0.7) : Color.clear, lineWidth: 1) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityAddTraits(selected ? [.isSelected] : [])
@@ -360,7 +348,7 @@ struct RenameTaskView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            PageHeading(title: "Rename task", subtitle: "Give it a name that makes the next step clear.")
+            PageHeading(title: "Rename task")
             TextField("Task name", text: $title).textFieldStyle(.roundedBorder).font(TaskStyle.title)
                 .focused($focused).accessibilityLabel("Task name")
             if let saveError { Text(saveError).font(TaskStyle.metadata).foregroundStyle(.red) }
