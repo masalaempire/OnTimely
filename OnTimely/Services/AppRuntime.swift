@@ -47,6 +47,12 @@ struct SubscriptionEditorRequest: Identifiable {
     let subscriptionID: UUID?
 }
 
+extension Notification.Name {
+    static let showMainWindow = Notification.Name("OnTimely.showMainWindow")
+}
+
+// The standalone website renderer supplies a local-only runtime in scripts/WebsitePreview.
+#if !WEBSITE_PREVIEW
 @MainActor
 @Observable
 final class AppRuntime {
@@ -356,10 +362,6 @@ final class AppRuntime {
     }
 }
 
-extension Notification.Name {
-    static let showMainWindow = Notification.Name("OnTimely.showMainWindow")
-}
-
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static var runtime: AppRuntime?
@@ -397,3 +399,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 }
+#endif

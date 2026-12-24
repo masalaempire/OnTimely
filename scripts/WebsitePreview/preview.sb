@@ -1,0 +1,9 @@
+(version 1)
+(allow default)
+(deny network-outbound)
+(deny file-read* file-write*
+    (subpath (string-append (param "LIBRARY") "/Application Support"))
+    (subpath (string-append (param "LIBRARY") "/Containers"))
+    (subpath (string-append (param "LIBRARY") "/Group Containers"))
+    (subpath (string-append (param "LIBRARY") "/Keychains"))
+    (literal (string-append (param "LIBRARY") "/Preferences/one.simonlm.OnTimely.plist")))

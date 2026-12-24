@@ -39,8 +39,7 @@ struct AboutView: View {
     private var copyright: String {
         let notice = Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String
         guard let notice, !notice.isEmpty else { return "Copyright © 2026 SimonLM." }
-        // Keep Finder's year and owner, with the license terms on their own line here.
-        return notice.replacingOccurrences(of: " All rights reserved.", with: "")
+        return notice
     }
 
     var body: some View {
